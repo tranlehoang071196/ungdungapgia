@@ -101,9 +101,7 @@ jobs:
           New-Item -ItemType Directory -Path "installer_output" -Force | Out-Null
           New-Item -ItemType Directory -Path "artifacts" -Force | Out-Null
 
-          $versionDefine = '--define=AppVersion="' + $env:APP_VERSION + '"'
-          $tagDefine = '--define=AppTag="' + $env:PACKAGE_TAG + '"'
-          & $isccPath $versionDefine $tagDefine "installer.iss"
+          & $isccPath "installer.iss"
           if ($LASTEXITCODE -ne 0) {
             throw "ISCC.exe failed with exit code $LASTEXITCODE."
           }

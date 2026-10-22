@@ -4,11 +4,21 @@
 #define MyAppExeName "Ap_Gia_QD46_HaTinh.exe"
 
 #ifndef AppVersion
-  #define AppVersion "0.0.0"
+  #define AppVersionEnv GetEnv("APP_VERSION")
+  #if AppVersionEnv == ""
+    #define AppVersion "0.0.0"
+  #else
+    #define AppVersion AppVersionEnv
+  #endif
 #endif
 
 #ifndef AppTag
-  #define AppTag "manual"
+  #define AppTagEnv GetEnv("PACKAGE_TAG")
+  #if AppTagEnv == ""
+    #define AppTag "manual"
+  #else
+    #define AppTag AppTagEnv
+  #endif
 #endif
 
 [Setup]
