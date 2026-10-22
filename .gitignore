@@ -1,0 +1,41 @@
+# Python runtime and test caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Local environments and secrets
+.venv/
+venv/
+env/
+.env
+.env.*
+!.env.example
+*.log
+
+# App data created or retained on this workstation
+/app/user_config.json
+/app/recovery_session.apgia
+/app/autosave_session.apgia
+/app/backups/
+/app/data/pricing.db
+/app/data/*.bak
+/app/*.exe
+/app/*.exe.*
+
+# Local investigations, generated documents, and the duplicate build workspace
+/audit/
+/scratch/
+/test_outputs/
+/build/
+/dist/
+/installer_output/
+
+# Portable release archives and local file backups
+/Ap_Gia_QD46_HaTinh_Portable.zip*
+*.bak
+*.old

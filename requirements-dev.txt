@@ -1,0 +1,4 @@
+-r requirements.txt
+
+# Required to build the Windows executable from the checked-in spec.
+PyInstaller==6.22.2

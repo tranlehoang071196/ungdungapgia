@@ -1,0 +1,33 @@
+======================================================================
+  ỨNG DỤNG ÁP GIÁ BỒI THƯỜNG GPMB TỈNH HÀ TĨNH (THEO QĐ 46/2025/QĐ-UBND)
+======================================================================
+
+1. CÁCH CHẠY ỨNG DỤNG:
+   - Nháy đúp vào file 'Ap_Gia_QD46_HaTinh.exe' để mở phần mềm.
+   - Hoặc nháy đúp file 'Chay_App_PySide6.bat' nếu máy đã cài Python.
+
+2. CÁC TÍNH NĂNG CHÍNH:
+   - Giao diện khởi động chuẩn phong cách Office: Mở ra là màn hình trống sạch sẽ, hiển thị nút 'Dự án mới' (Ctrl+N), 'Mở file dự án' (Ctrl+O) và danh sách hồ sơ gần đây (Recent Projects).
+   - Bóc tách & tự động áp giá Biên bản kiểm đếm viết tay qua AI Vision (hỗ trợ file PDF nhiều trang và file ảnh).
+   - Tự động nhận diện công thức kích thước, tính khối lượng và khớp đơn giá chuẩn QĐ 46.
+   - Tìm kiếm nhanh mục chính, điều chỉnh đơn giá, tính chuẩn tỷ lệ % đơn giá gốc (Nhà khung thép ±5%...).
+   - Mặc định hiển thị gọn gàng Mục II và III; khi hộ dân có tài sản ngoài mốc chỉ cần tích chọn '🏷️ Có tài sản ngoài mốc' trên thanh thông tin hộ dân để mở rộng sang Mục II.a/II.b và III.a/III.b. Cho phép nhập hệ số mục lớn (0,7) tự động nhân dồn cho tất cả các mục con; di chuyển mục vượt ranh giới tự động tính lại hệ số và số tiền tức thì. Khi bỏ tích sẽ tự động gộp lại và khôi phục hệ số gốc.
+   - Quản lý các hạng mục Hỗ trợ di dời (điều hòa, xí bệt...) độc lập, trực quan từng dòng.
+   - Thêm dòng trống tự do ngoài QĐ 46 (phím tắt Ctrl+N trên bảng tính) và Nhân bản dòng nhanh (Ctrl+D).
+   - Quản lý nhiều hộ gia đình trong cùng dự án.
+   - Xuất biên bản và bảng tổng hợp ra file Excel (.xlsx) với công thức sống không lỗi vòng lặp và Word (.docx) chuẩn Nghị định 30/2020/NĐ-CP.
+
+3. TỰ ĐỘNG ÁP GIÁ QUA GEMINI WEB:
+   - Bấm nút '⚡ Tự động áp giá' trên thanh công cụ.
+   - Bấm nút '📋 Sao Chép Prompt Mẫu' để lấy câu lệnh chuẩn.
+   - Mở 'gemini.google.com', tải ảnh hoặc PDF biên bản kiểm đếm viết tay lên và dán prompt gửi đi.
+   - Copy kết quả trả về từ Gemini Web dán vào phần mềm, bấm '⚡ Đối Soát & Áp Giá QĐ 46'.
+   - Phần mềm tự động bóc tách, trích xuất chủ hộ, tính khối lượng và khớp đơn giá chuẩn QĐ 46!
+   - Hoàn toàn miễn phí, không cần bất kỳ API Key hay cài đặt phức tạp nào.
+
+4. CÁC PHÍM TẮT THƯỜNG DÙNG:
+   - Ctrl + N: Thêm dòng trống tự do (ngoài QĐ 46) / Tạo dự án mới.
+   - Ctrl + D: Nhân bản dòng được chọn (kèm điều chỉnh).
+   - Ctrl + Z / Ctrl + Y: Hoàn tác / Làm lại.
+   - Alt + ↑ / Alt + ↓: Di chuyển vị trí dòng lên / xuống.
+   - Chuột phải: Menu tác vụ đa năng (chuyển trong/ngoài mốc, đổi tên, tra cứu lại...).
