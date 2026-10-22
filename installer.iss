@@ -1,15 +1,24 @@
 #pragma codepage 65001
 
-#define MyAppName "Áp giá bồi thường QĐ46 Hà Tĩnh"
+#define MyAppName "Ứng dụng áp giá"
 #define MyAppExeName "Ap_Gia_QD46_HaTinh.exe"
+
+#ifndef AppVersion
+  #define AppVersion "0.0.0"
+#endif
+
+#ifndef AppTag
+  #define AppTag "manual"
+#endif
 
 [Setup]
 AppName={#MyAppName}
+AppVersion={#AppVersion}
 DefaultDirName={localappdata}\Programs\ApGia
 DefaultGroupName={#MyAppName}
 PrivilegesRequired=lowest
 OutputDir=installer_output
-OutputBaseFilename=Ap_Gia_QD46_HaTinh_Setup
+OutputBaseFilename=Ứng dụng áp giá_{#AppTag}
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
