@@ -392,7 +392,7 @@
     </div>
 
     <div class="cover-card">
-      <h3>⚡ Phương Thức 2: Tự Động Áp Giá Bằng Kết Quả Gemini Web (Không Cần API Key)</h3>
+      <h3>⚡ Phương Thức 2: Tự Động Áp Giá Bằng Kết Quả Gemini Web</h3>
       <p>Tận dụng sức mạnh của Google Gemini Web (gemini.google.com): Tải ảnh chụp hoặc PDF biên bản kiểm đếm lên web, dán prompt mẫu sao chép từ phần mềm, sau đó <b>copy kết quả dán vào ứng dụng</b> để tự động bóc tách thông tin chủ hộ, giải mã công thức kích thước và <b>đối soát khớp đơn giá chuẩn QĐ 46</b> hoàn toàn miễn phí, 100% tin cậy.</p>
     </div>
 
@@ -618,11 +618,11 @@
 <!-- TRANG 5: PHẦN III (TỰ ĐỘNG ÁP GIÁ QUA GEMINI WEB) -->
 <h1>PHẦN III: HƯỚNG DẪN ÁP GIÁ TỰ ĐỘNG BẰNG KẾT QUẢ GEMINI WEB</h1>
 
-<p>Để đảm bảo sự tiện lợi tối đa, <b>không yêu cầu bất kỳ API Key nào</b> và không lo giới hạn dung lượng hay chi phí phát sinh, phần mềm cung cấp quy trình bóc tách thông minh kết hợp trực tiếp với giao diện web miễn phí của <b>Google Gemini (gemini.google.com)</b>.</p>
+<p>Phần mềm nhận kết quả do người dùng tạo trên giao diện web của <b>Google Gemini (gemini.google.com)</b>, sau đó phân tích dữ liệu và đối soát đơn giá theo QĐ 46.</p>
 
 <div class="alert alert-tip">
   <b>🌟 Ưu Điểm Vượt Trội Của Phương Thức Gemini Web:</b><br>
-  • <b>Miễn phí 100%:</b> Dùng tài khoản Google thông thường, không cần thẻ tín dụng, không cần cài đặt API Key.<br>
+  • <b>Thao tác đơn giản:</b> Dùng Gemini Web trong trình duyệt rồi dán kết quả vào phần mềm.<br>
   • <b>Không giới hạn dung lượng:</b> Thoải mái tải các tập PDF scan dày hàng chục trang hoặc ảnh chụp hiện trường nặng.<br>
   • <b>Độ chính xác cao nhất:</b> Tận dụng mô hình thị giác AI mới nhất trên giao diện web của Google để đọc chữ viết tay tiếng Việt.
 </div>
@@ -862,11 +862,11 @@
 <div class="grid-2">
   <div class="step-box teal">
     <div class="step-header teal">🛡️ Tự động lưu liên tục (Autosave)</div>
-    <p>Phần mềm tự động lưu phiên làm việc vào file <span class="kbd">autosave_session.apgia</span> sau mỗi thao tác chỉnh sửa. Nếu xảy ra sự cố đột ngột, toàn bộ số liệu của bạn vẫn được bảo toàn nguyên vẹn khi mở lại ứng dụng.</p>
+    <p>Sau khi chỉnh sửa, ứng dụng tự lưu bản phục hồi sau khoảng 0,5 giây. Trên Windows, mở File Explorer và nhập <span class="kbd">%LOCALAPPDATA%\ApGia\Recovery</span> để xem thư mục này. Khi mở lại một hồ sơ đã lưu, nếu bản phục hồi mới hơn file <span class="kbd">.apgia</span>, ứng dụng sẽ hỏi có khôi phục không. Hãy lưu dự án mới thành file <span class="kbd">.apgia</span> để có thể mở lại sau sự cố.</p>
   </div>
   <div class="step-box amber">
     <div class="step-header amber">📦 Thư mục sao lưu (Backups)</div>
-    <p>Mỗi khi mở hoặc lưu dự án, phần mềm tự động tạo bản sao lưu có gắn tem thời gian vào thư mục <span class="kbd">backups/</span>. Bạn có thể mở lại bất kỳ phiên bản nào trong quá khứ để đối chiếu số liệu.</p>
+    <p>Bản sao lưu có thời gian nằm trong <span class="kbd">%LOCALAPPDATA%\ApGia\Recovery\backups</span>. Ứng dụng tạo bản mới mỗi 15 phút khi đang mở và giữ tối đa 10 bản gần nhất. Dùng chức năng Mở hồ sơ để mở một bản sao lưu cần phục hồi.</p>
   </div>
 </div>
 

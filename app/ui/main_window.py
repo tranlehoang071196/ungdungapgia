@@ -44,7 +44,7 @@ from ui.models.table_model import CompensationTableModel, RowRef
 from ui.views.spreadsheet_view import SpreadsheetTableView
 from ui.views.household_sidebar import HouseholdSidebar
 from ui.commands.commands import (
-    AddMainBlockCommand, DeleteMainBlockCommand,
+    AddMainBlockCommand, AddMainBlocksCommand, DeleteMainBlockCommand,
     AddAdjustmentCommand, DeleteAdjustmentCommand,
     ClearAllBlocksCommand, DeleteSectionBlocksCommand,
     MoveBlockCommand, MoveAdjustmentCommand,
@@ -1473,8 +1473,11 @@ class MainWindow(QMainWindow):
                     b.he_so = default_hs
                     if b.he_so_expr in ("", "1.0", "1,0"):
                         b.he_so_expr = format_expression_number(default_hs)
-            cmd = AddMainBlockCommand(self.table_model, b)
-            self.undo_stack.push(cmd)
+        self.undo_stack.push(AddMainBlocksCommand(
+            self.table_model,
+            blocks,
+            f"Thêm {len(blocks)} mục từ kết quả đối soát",
+        ))
 
         self._mark_dirty()
         cnt = len(blocks)

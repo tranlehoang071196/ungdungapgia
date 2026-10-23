@@ -35,10 +35,20 @@ def write_text_cell(ws, row, column, value):
     return cell
 
 
-def write_numeric_snapshot(cell, value, source_expression=""):
-    cell.value = float(value)
+def write_formula_or_numeric_value(cell, value, source_expression=""):
+    """Keep an Excel formula when present; otherwise write the current numeric value."""
+    if cell.data_type != "f":
+        cell.value = float(value)
     if source_expression:
         cell.comment = Comment(str(source_expression), "Biểu thức nhập liệu")
+
+
+def enable_formula_recalculation(workbook):
+    """Ask spreadsheet apps to recalculate formulas when the workbook opens."""
+    workbook.calculation.calcMode = "auto"
+    workbook.calculation.fullCalcOnLoad = True
+    workbook.calculation.forceFullCalc = True
+    workbook.calculation.calcOnSave = True
 
 # =============================================================================
 # POPULATE OFFICIAL 8-COLUMN APPRAISAL SHEET FOR A HOUSEHOLD
@@ -497,7 +507,7 @@ def populate_household_sheet(ws, household_data, project_info=None):
                 c5_val = 0
                 c5 = ws.cell(row=cur_r, column=5, value=c5_val)
                 raw_hs_expr = str(it.get("he_so_expr", "")).strip()
-                if raw_hs_expr and any(op in raw_hs_expr for op in ['*', 'x', 'X', '/']):
+                if raw_hs_expr and any(op in raw_hs_expr for op in ['*', '+', '-', 'x', 'X', '/']):
                     c6_val = format_excel_formula(raw_hs_expr)
                 else:
                     c6_val = parsed_hs if parsed_hs != 1.0 else (parsed_parent_hs if parsed_parent_hs != 1.0 else default_sec_hs)
@@ -517,7 +527,7 @@ def populate_household_sheet(ws, household_data, project_info=None):
 
                 if sec_code == "I":
                     raw_hs_expr = str(it.get("he_so_expr", "")).strip()
-                    if raw_hs_expr and any(op in raw_hs_expr for op in ['*', 'x', 'X', '/']):
+                    if raw_hs_expr and any(op in raw_hs_expr for op in ['*', '+', '-', 'x', 'X', '/']):
                         c6_formula = format_excel_formula(raw_hs_expr)
                         c6_val = c6_formula if c6_formula else raw_hs_expr
                     elif parsed_hs != 1.0:
@@ -526,7 +536,7 @@ def populate_household_sheet(ws, household_data, project_info=None):
                         c6_val = ""
                 else:
                     raw_hs_expr = str(it.get("he_so_expr", "")).strip()
-                    if raw_hs_expr and any(op in raw_hs_expr for op in ['*', 'x', 'X', '/']):
+                    if raw_hs_expr and any(op in raw_hs_expr for op in ['*', '+', '-', 'x', 'X', '/']):
                         c6_formula = format_excel_formula(raw_hs_expr)
                         c6_val = c6_formula if c6_formula else raw_hs_expr
                     else:
@@ -576,7 +586,7 @@ def populate_household_sheet(ws, household_data, project_info=None):
                 # Use the same stored coefficient as the application total.
                 if sec_code == "I":
                     raw_hs_expr = str(it.get("he_so_expr", "")).strip()
-                    if raw_hs_expr and any(op in raw_hs_expr for op in ['*', 'x', 'X', '/']):
+                    if raw_hs_expr and any(op in raw_hs_expr for op in ['*', '+', '-', 'x', 'X', '/']):
                         c6_formula = format_excel_formula(raw_hs_expr)
                         c6_val = c6_formula if c6_formula else raw_hs_expr
                     elif parsed_hs != 1.0:
@@ -585,7 +595,7 @@ def populate_household_sheet(ws, household_data, project_info=None):
                         c6_val = ""
                 else:
                     raw_hs_expr = str(it.get("he_so_expr", "")).strip()
-                    if raw_hs_expr and any(op in raw_hs_expr for op in ['*', 'x', 'X', '/']):
+                    if raw_hs_expr and any(op in raw_hs_expr for op in ['*', '+', '-', 'x', 'X', '/']):
                         c6_formula = format_excel_formula(raw_hs_expr)
                         c6_val = c6_formula if c6_formula else raw_hs_expr
                     else:
@@ -601,29 +611,24 @@ def populate_household_sheet(ws, household_data, project_info=None):
                 # Amount formula: =D*E*F (or =D*E if F empty)
                 c7 = ws.cell(row=cur_r, column=7)
                 if c6_val != "":
-                    c7.value = f"=D{cur_r}*E{cur_r}*F{cur_r}"
+                    c7.value = f"=ROUND(D{cur_r}*E{cur_r}*F{cur_r},0)"
                 else:
                     if sec_code == "I":
-                        c7.value = f"=IF(F{cur_r}<>\"\",D{cur_r}*E{cur_r}*F{cur_r},D{cur_r}*E{cur_r})"
+                        c7.value = f"=ROUND(IF(F{cur_r}<>\"\",D{cur_r}*E{cur_r}*F{cur_r},D{cur_r}*E{cur_r}),0)"
                     else:
-                        c7.value = f"=D{cur_r}*E{cur_r}"
+                        c7.value = f"=ROUND(D{cur_r}*E{cur_r},0)"
 
             if not is_composite_parent:
-                write_numeric_snapshot(c4, qty, it.get("qty_expr", ""))
+                write_formula_or_numeric_value(c4, qty, it.get("qty_expr", ""))
                 if is_unpriced:
                     c5.value = None
                 else:
-                    write_numeric_snapshot(c5, price, it.get("price_expr", ""))
+                    write_formula_or_numeric_value(c5, price, it.get("price_expr", ""))
                 if c6_val in (None, ""):
                     c6.value = None
                 else:
-                    write_numeric_snapshot(c6, parsed_hs, it.get("he_so_expr", ""))
+                    write_formula_or_numeric_value(c6, parsed_hs, it.get("he_so_expr", ""))
                     c6.number_format = "0.################"
-                if is_unpriced or is_he_so_adj:
-                    c7.value = None
-                else:
-                    row_amount = it.get("amount_vnd")
-                    c7.value = int(row_amount) if row_amount is not None else amount_vnd(qty, price, parsed_hs)
 
             clean_note = filter_export_note(it.get("note", ""), it.get("qty_expr", ""))
             c8 = write_text_cell(ws, cur_r, 8, clean_note)
@@ -917,6 +922,8 @@ def populate_household_sheet(ws, household_data, project_info=None):
     for col_ltr in ["A", "C", "D", "E", "F", "G"]:
         ws.column_dimensions[col_ltr].bestFit = True
 
+    return tot_row
+
 # =============================================================================
 # POPULATE SUMMARY SHEET FOR ENTIRE PROJECT ("TONG_HOP")
 # =============================================================================
@@ -1078,10 +1085,11 @@ def populate_project_summary_sheet(ws, project_data):
         ws.column_dimensions[col_l].bestFit = True
 
 # =============================================================================
-# EXPORT API FUNCTIONS
+# EXPORT FUNCTIONS
 # =============================================================================
 def create_compensation_excel(household_data, output_path=None, project_info=None):
     wb = openpyxl.Workbook()
+    enable_formula_recalculation(wb)
     ws = wb.active
     ws.title = "Bien_Ban_Ap_Gia"
     populate_household_sheet(ws, household_data, project_info)
@@ -1097,6 +1105,7 @@ def create_compensation_excel(household_data, output_path=None, project_info=Non
 
 def create_project_multi_sheet_excel(project_data, output_path=None):
     wb = openpyxl.Workbook()
+    enable_formula_recalculation(wb)
     ws_summary = wb.active
     ws_summary.title = "TONG_HOP"
     populate_project_summary_sheet(ws_summary, project_data)
@@ -1108,7 +1117,9 @@ def create_project_multi_sheet_excel(project_data, output_path=None):
         clean_name = re.sub(r'[^\w\d]', '', hh.get("owner_name", "")).strip() or f"Ho_{idx}"
         sheet_title = sanitize_sheet_title(f"{idx}.{clean_name[:15]}")
         ws_hh = wb.create_sheet(title=sheet_title)
-        populate_household_sheet(ws_hh, hh, p_info)
+        total_row = populate_household_sheet(ws_hh, hh, p_info)
+        quoted_sheet = sheet_title.replace("'", "''")
+        ws_summary.cell(row=7 + idx, column=6).value = f"='{quoted_sheet}'!G{total_row}"
 
     if output_path:
         wb.save(output_path)

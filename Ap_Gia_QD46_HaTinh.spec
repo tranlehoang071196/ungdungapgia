@@ -11,7 +11,7 @@ a = Analysis(
         ("app/app_icon.png", "."),
         ("app/app_icon.svg", "."),
     ],
-    hiddenimports=["fitz", "openpyxl", "docx", "requests"],
+    hiddenimports=["openpyxl", "docx"],
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],

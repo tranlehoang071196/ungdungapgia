@@ -85,6 +85,11 @@ COMPOSITE_TREE_MAP = {
     }
 }
 
+COMPOSITE_TREE_MAP_NORMALIZED = {}
+for _tree_name, _tree_info in COMPOSITE_TREE_MAP.items():
+    COMPOSITE_TREE_MAP_NORMALIZED.setdefault(remove_accents(_tree_name), _tree_info)
+
+
 def get_scope_tokens(scope_str) -> set:
     if not scope_str:
         return set()
@@ -168,6 +173,8 @@ class QD46Repository:
         self.scope_map: Dict[str, List[Dict[str, Any]]] = {}
         self.raw_items: List[Dict[str, Any]] = []
         self.categories: List[str] = []
+        self._composite_info_cache: Dict[tuple, Optional[Dict[str, Any]]] = {}
+        self._search_index: List[Dict[str, Any]] = []
         self._load_data()
 
     def _load_data(self) -> None:
@@ -346,8 +353,47 @@ class QD46Repository:
                 if c:
                     cats.add(c.strip())
             self.categories = sorted(list(cats))
+            self._build_search_index()
         except Exception:
             logger.exception("Không thể đọc dữ liệu áp giá tại %s", self.data_path)
+
+    def _build_search_index(self) -> None:
+        """Normalize catalog fields once so each keystroke only scores cached text."""
+        self._search_index = []
+        self._composite_info_cache.clear()
+
+        for item in self.raw_items:
+            name = str(item.get("name", ""))
+            category = str(item.get("category", ""))
+            code = str(item.get("code", ""))
+            name_clean = remove_accents(name).strip().lower()
+            category_clean = remove_accents(category).strip().lower()
+            code_clean = remove_accents(code).strip().lower()
+            tree_info = self.get_composite_tree_info(name, category)
+            tree_options = tuple(
+                remove_accents(option)
+                for option in (tree_info.get("options", []) if tree_info else [])
+            )
+
+            haystack = f"{code_clean} {name_clean} {category_clean}"
+            if tree_options:
+                haystack += " " + " ".join(tree_options)
+                if tree_info.get("has_other"):
+                    haystack += " " + remove_accents(tree_info.get("other_label", ""))
+
+            self._search_index.append({
+                "item": item,
+                "name": name,
+                "name_clean": name_clean,
+                "category_clean": category_clean,
+                "category_haystack": remove_accents(f"{category} {name}").lower(),
+                "code_clean": code_clean,
+                "haystack": haystack,
+                "title_part": re.split(r"[:;]", name_clean)[0].strip(),
+                "section": self.get_section_of_item(item),
+                "tree_info": tree_info,
+                "tree_options": tree_options,
+            })
 
     def get_section_of_item(self, it: Dict[str, Any]) -> str:
         cat_str = str(it.get("category", "")).lower()
@@ -367,9 +413,16 @@ class QD46Repository:
         if not item_name:
             return None
         name_strip = item_name.strip()
-        for k, val in COMPOSITE_TREE_MAP.items():
-            if k == name_strip or remove_accents(k) == remove_accents(name_strip):
-                return val
+        cache_key = (name_strip, category or "")
+        if cache_key in self._composite_info_cache:
+            return self._composite_info_cache[cache_key]
+
+        info = COMPOSITE_TREE_MAP.get(name_strip)
+        if info is None:
+            info = COMPOSITE_TREE_MAP_NORMALIZED.get(remove_accents(name_strip))
+        if info is not None:
+            self._composite_info_cache[cache_key] = info
+            return info
 
         if ("cây" in category.lower() or "hoa màu" in category.lower()) and ("," in name_strip or ";" in name_strip):
             parts = [p.strip() for p in re.split(r'[,;]', name_strip) if p.strip()]
@@ -389,11 +442,15 @@ class QD46Repository:
                             opt = "Cây " + opt
                         opts.append(opt)
                 if opts:
-                    return {
+                    info = {
                         "options": opts,
                         "has_other": has_other,
                         "other_label": other_lbl
                     }
+                    self._composite_info_cache[cache_key] = info
+                    return info
+
+        self._composite_info_cache[cache_key] = None
         return None
 
     def match_sub_option(self, query: str, options: List[str]) -> str:
@@ -426,15 +483,15 @@ class QD46Repository:
         clean_cat_filter = remove_accents(category_filter).strip().lower() if category_filter else "all"
 
         scored_results = []
-        for it in self.raw_items:
+        for search_entry in self._search_index:
+            it = search_entry["item"]
             # Category filter
             if clean_cat_filter and clean_cat_filter != "all":
-                combined_cat = remove_accents(it.get("category", "") + " " + it.get("name", "")).lower()
-                if clean_cat_filter not in combined_cat:
+                if clean_cat_filter not in search_entry["category_haystack"]:
                     continue
 
             # Section filter
-            sec = self.get_section_of_item(it)
+            sec = search_entry["section"]
             if section_filter == "MỤC I (ĐẤT ĐAI)" and sec != "I":
                 continue
             if section_filter == "MỤC II (NHÀ CỬA, VẬT KIẾN TRÚC)" and sec != "II":
@@ -448,7 +505,13 @@ class QD46Repository:
                     break
                 continue
 
-            score = self._compute_relevance(it, clean_q, q_words, query_raw=query)
+            score = self._compute_relevance(
+                it,
+                clean_q,
+                q_words,
+                query_raw=query,
+                search_entry=search_entry,
+            )
             if score > 0:
                 scored_results.append((score, it))
 
@@ -457,19 +520,39 @@ class QD46Repository:
 
         return [item for score, item in scored_results[:max_results]]
 
-    def _compute_relevance(self, it: Dict[str, Any], clean_query: str, words: List[str], query_raw: str = "") -> int:
-        name = it.get("name", "")
-        name_clean = remove_accents(name).strip().lower()
-        cat_clean = remove_accents(it.get("category", "")).strip().lower()
-        code_clean = remove_accents(it.get("code", "")).strip().lower()
-
-        # Build haystack including composite tree sub-options
-        haystack = f"{code_clean} {name_clean} {cat_clean}"
-        tree_info = self.get_composite_tree_info(name, it.get("category", ""))
-        if tree_info:
-            haystack += " " + " ".join(remove_accents(opt) for opt in tree_info.get("options", []))
-            if tree_info.get("has_other"):
-                haystack += " " + remove_accents(tree_info.get("other_label", ""))
+    def _compute_relevance(
+        self,
+        it: Dict[str, Any],
+        clean_query: str,
+        words: List[str],
+        query_raw: str = "",
+        search_entry: Optional[Dict[str, Any]] = None,
+    ) -> int:
+        if search_entry is None:
+            name = it.get("name", "")
+            name_clean = remove_accents(name).strip().lower()
+            cat_clean = remove_accents(it.get("category", "")).strip().lower()
+            code_clean = remove_accents(it.get("code", "")).strip().lower()
+            tree_info = self.get_composite_tree_info(name, it.get("category", ""))
+            tree_options = tuple(
+                remove_accents(option)
+                for option in (tree_info.get("options", []) if tree_info else [])
+            )
+            haystack = f"{code_clean} {name_clean} {cat_clean}"
+            if tree_options:
+                haystack += " " + " ".join(tree_options)
+                if tree_info.get("has_other"):
+                    haystack += " " + remove_accents(tree_info.get("other_label", ""))
+            title_part = re.split(r"[:;]", name_clean)[0].strip()
+        else:
+            name = search_entry["name"]
+            name_clean = search_entry["name_clean"]
+            cat_clean = search_entry["category_clean"]
+            code_clean = search_entry["code_clean"]
+            haystack = search_entry["haystack"]
+            title_part = search_entry["title_part"]
+            tree_info = search_entry["tree_info"]
+            tree_options = search_entry["tree_options"]
 
         for w in words:
             if len(w) <= 4:
@@ -486,7 +569,6 @@ class QD46Repository:
         if name_clean == clean_query:
             score += 100000
 
-        title_part = re.split(r'[:;]', name_clean)[0].strip()
         if title_part == clean_query:
             score += 80000
         elif clean_query in title_part:
@@ -527,8 +609,7 @@ class QD46Repository:
 
         # Boost for composite tree sub-options
         if tree_info:
-            for opt in tree_info.get("options", []):
-                opt_clean = remove_accents(opt)
+            for opt_clean in tree_options:
                 if clean_query in opt_clean:
                     score += 65000
                 elif any(w in opt_clean.split() for w in words if w not in ["cay", "loai"]):

@@ -3,12 +3,11 @@ ScanBBKDDialog for PySide6.
 Streamlined AI Handwritten Inventory Record (BBKĐ) Parser & Auto-Pricing Matcher.
 Receives pasted analysis results from Gemini Web (Markdown table or JSON),
 matches items with official QĐ 46 catalog, and applies prices into the spreadsheet.
-Completely free, no API Key needed, 100% reliable.
 """
 import re
 from typing import Optional, List, Dict, Any
 from pathlib import Path
-from PySide6.QtCore import Qt, QUrl
+from PySide6.QtCore import Qt, QUrl, QObject, QRunnable, QThreadPool, Signal, Slot
 from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit, QTextEdit,
     QPushButton, QTableWidget, QTableWidgetItem, QHeaderView,
@@ -24,6 +23,52 @@ from core.ai_paste_parser import parse_pasted_ai_output, WEB_PROMPT_TEMPLATE
 from core.auto_matcher import AutoPricingMatcher, MatchResult, synthesize_combined_item_name
 from data.qd46_repo import QD46Repository
 
+
+class _ScanMatchSignals(QObject):
+    finished = Signal(object, object)
+    failed = Signal(str)
+
+
+class _ScanMatchRunnable(QRunnable):
+    def __init__(self, repo: QD46Repository, raw_text: str, default_he_so_nha: float):
+        super().__init__()
+        self.repo = repo
+        self.raw_text = raw_text
+        self.default_he_so_nha = default_he_so_nha
+        self.signals = _ScanMatchSignals()
+
+    @Slot()
+    def run(self):
+        try:
+            parsed_data = parse_pasted_ai_output(self.raw_text)
+            if isinstance(parsed_data, dict):
+                general_info = parsed_data.get("thong_tin_chung") or {}
+                raw_items = parsed_data.get("danh_sach_hang_muc") or []
+            elif isinstance(parsed_data, (list, tuple)) and len(parsed_data) == 2:
+                general_info, raw_items = parsed_data
+            else:
+                general_info = {}
+                raw_items = parsed_data if isinstance(parsed_data, list) else []
+
+            if not isinstance(general_info, dict):
+                general_info = {}
+            if not isinstance(raw_items, list):
+                raw_items = []
+
+            if raw_items:
+                matcher = AutoPricingMatcher(
+                    self.repo,
+                    default_he_so_nha=self.default_he_so_nha,
+                )
+                match_results = matcher.match_all_items(raw_items)
+            else:
+                match_results = []
+
+            self.signals.finished.emit(general_info, match_results)
+        except Exception as exc:
+            self.signals.failed.emit(str(exc))
+
+
 class ScanBBKDDialog(QDialog):
     def __init__(self, repo: QD46Repository, active_household: Household, project: Optional[ProjectData] = None, parent=None):
         super().__init__(parent)
@@ -35,6 +80,7 @@ class ScanBBKDDialog(QDialog):
         self.detected_general_info: Dict[str, Any] = {}
         self.match_results: List[MatchResult] = []
         self.target_mode: str = "current" # "current" or "new"
+        self._match_worker = None
 
         self.setWindowTitle("⚡ Bóc Tách & Tự Động Áp Giá Từ Kết Quả Gemini (QĐ 46 Hà Tĩnh)")
         self.resize(1100, 740)
@@ -383,43 +429,38 @@ class ScanBBKDDialog(QDialog):
             return
 
         self.lbl_summary.setText("⏳ Đang phân tích kết quả bóc tách và đối soát với QĐ 46...")
-        QApplication.processEvents()
+        self.btn_parse.setEnabled(False)
+        self.btn_paste.setEnabled(False)
+        self._match_worker = _ScanMatchRunnable(
+            self.repo,
+            raw_text,
+            self.default_he_so_nha,
+        )
+        self._match_worker.signals.finished.connect(self._on_match_finished)
+        self._match_worker.signals.failed.connect(self._on_match_failed)
+        QThreadPool.globalInstance().start(self._match_worker)
 
-        try:
-            parsed_data = parse_pasted_ai_output(raw_text)
-            if isinstance(parsed_data, dict):
-                general_info = parsed_data.get("thong_tin_chung") or {}
-                raw_items = parsed_data.get("danh_sach_hang_muc") or []
-            elif isinstance(parsed_data, (list, tuple)) and len(parsed_data) == 2:
-                general_info, raw_items = parsed_data
-            else:
-                general_info = {}
-                raw_items = parsed_data if isinstance(parsed_data, list) else []
+    def _on_match_finished(self, general_info: dict, match_results: List[MatchResult]):
+        self._match_worker = None
+        self.btn_parse.setEnabled(True)
+        self.btn_paste.setEnabled(True)
+        if not match_results:
+            QMessageBox.warning(
+                self,
+                "Không tìm thấy hạng mục",
+                "Không thể nhận diện danh sách tài sản từ nội dung dán vào.\n\n"
+                "👉 Vui lòng đảm bảo bạn đã copy toàn bộ câu trả lời từ Gemini Web (chứa bảng kết quả hoặc mã JSON)."
+            )
+            self.lbl_summary.setText("Không nhận diện được hạng mục.")
+            return
+        self._on_parsing_finished(general_info, match_results)
 
-            if not isinstance(general_info, dict):
-                general_info = {}
-            if not isinstance(raw_items, list):
-                raw_items = []
-
-            if not raw_items:
-                QMessageBox.warning(
-                    self,
-                    "Không tìm thấy hạng mục",
-                    "Không thể nhận diện danh sách tài sản từ nội dung dán vào.\n\n"
-                    "👉 Vui lòng đảm bảo bạn đã copy toàn bộ câu trả lời từ Gemini Web (chứa bảng kết quả hoặc mã JSON)."
-                )
-                self.lbl_summary.setText("Không nhận diện được hạng mục.")
-                return
-
-            matcher = AutoPricingMatcher(self.repo, default_he_so_nha=self.default_he_so_nha)
-            match_results = matcher.match_all_items(raw_items)
-            self._on_parsing_finished(general_info, match_results)
-
-        except Exception as e:
-            import traceback
-            traceback.print_exc()
-            QMessageBox.critical(self, "Lỗi đối soát", f"Có lỗi xảy ra khi xử lý dữ liệu:\n{e}")
-            self.lbl_summary.setText(f"Lỗi: {e}")
+    def _on_match_failed(self, error: str):
+        self._match_worker = None
+        self.btn_parse.setEnabled(True)
+        self.btn_paste.setEnabled(True)
+        QMessageBox.critical(self, "Lỗi đối soát", f"Có lỗi xảy ra khi xử lý dữ liệu:\n{error}")
+        self.lbl_summary.setText(f"Lỗi: {error}")
 
     def _on_parsing_finished(self, general_info: dict, match_results: List[MatchResult]):
         self.detected_general_info = general_info
@@ -598,17 +639,22 @@ class ScanBBKDDialog(QDialog):
                 c_it.setBackground(bg_color)
 
     def _render_results_table(self):
+        self.table.setUpdatesEnabled(False)
         self.table.blockSignals(True)
-        self.table.setRowCount(len(self.match_results))
-        total_amount = 0.0
-        for row_idx, res in enumerate(self.match_results):
-            self._render_row(row_idx)
-            total_amount += res.display_amount
+        try:
+            self.table.setRowCount(len(self.match_results))
+            total_amount = 0.0
+            for row_idx, res in enumerate(self.match_results):
+                self._render_row(row_idx)
+                total_amount += res.display_amount
 
-        self.table.blockSignals(False)
-        self.table.resizeRowsToContents()
-        for row_idx in range(self.table.rowCount()):
-            self.table.setRowHeight(row_idx, min(max(self.table.rowHeight(row_idx), 34), 96))
+            self.table.resizeRowsToContents()
+            for row_idx in range(self.table.rowCount()):
+                self.table.setRowHeight(row_idx, min(max(self.table.rowHeight(row_idx), 34), 96))
+        finally:
+            self.table.blockSignals(False)
+            self.table.setUpdatesEnabled(True)
+            self.table.viewport().update()
 
         self._update_selection_summary(total_amount)
         if self.match_results:

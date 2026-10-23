@@ -1,6 +1,6 @@
 """
 Auto-Pricing Matcher Engine for QĐ 46/2025/QĐ-UBND.
-Maps raw extracted text from AI scanner to official QĐ 46 catalog items,
+Maps item descriptions parsed from pasted AI output to official QĐ 46 catalog items,
 detecting tree specifications and building adjustments automatically.
 """
 import re

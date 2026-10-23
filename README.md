@@ -6,7 +6,7 @@
 
 - Tra cứu danh mục đơn giá và các điều chỉnh theo phạm vi, quy cách.
 - Tính khối lượng và thành tiền; hỗ trợ quản lý nhiều hộ trong một dự án, tự lưu và phục hồi phiên làm việc.
-- Đọc biên bản kiểm đếm PDF hoặc ảnh qua Gemini Vision khi người dùng cung cấp API key.
+- Nhập kết quả nhận dạng từ Gemini Web hoặc công cụ AI khác, sau đó đối soát với danh mục đơn giá.
 - Xuất biên bản và bảng tổng hợp sang Excel, Word.
 
 ## Cài đặt và chạy từ mã nguồn
@@ -56,7 +56,7 @@ Khi có bản phát hành, tải tệp cài đặt hoặc bản portable tại [
 
 Danh mục chính được đóng gói từ `app/data/du_lieu_qd46.json`. Mã nguồn và các tài nguyên đi kèm ứng dụng nằm trong `app/`.
 
-Trên Windows, cấu hình, log và dữ liệu phục hồi được lưu dưới `%LOCALAPPDATA%\ApGia` (các thư mục `logs` và `Recovery`). Nếu có `app/user_config.json` cũ, ứng dụng đọc cấu hình đó cho tới khi cấu hình được ghi vào vị trí người dùng; tệp cũ không bị xóa.
+Trên Windows, cấu hình và nhật ký nằm dưới `%LOCALAPPDATA%\ApGia` (`user_config.json` và `logs\apgia.log`). Bản phục hồi nằm trong `Recovery`; các bản sao lưu theo thời gian nằm trong `Recovery\backups` (mỗi 15 phút, giữ tối đa 10 bản gần nhất). Hồ sơ chính `.apgia` được lưu tại vị trí người dùng chọn bằng chức năng Lưu/Lưu thành. Nếu có `app/user_config.json` cũ, ứng dụng đọc cấu hình đó cho tới khi cấu hình được ghi vào vị trí người dùng; tệp cũ không bị xóa.
 
 ## Cấu trúc
 

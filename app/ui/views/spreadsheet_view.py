@@ -4,10 +4,10 @@ Enhanced QTableView with Excel navigation, copy/paste, per-row delete buttons, a
 from html import escape
 from typing import Optional
 from PySide6.QtCore import Qt, QModelIndex, Signal, QEvent
-from PySide6.QtGui import QFont, QFontMetrics, QKeySequence, QAction, QHelpEvent, QColor, QPen
+from PySide6.QtGui import QFont, QFontMetrics, QKeySequence, QAction, QHelpEvent, QColor, QPen, QPainter
 from PySide6.QtWidgets import (
     QTableView, QHeaderView, QApplication, QMenu, QMessageBox,
-    QPushButton, QWidget, QHBoxLayout, QToolTip,
+    QToolTip,
     QStyledItemDelegate, QStyleOptionViewItem, QStyle
 )
 from core.models import is_sec_ii, is_sec_iii
@@ -40,6 +40,64 @@ class RowSelectionDelegate(QStyledItemDelegate):
             painter.drawRect(option.rect.adjusted(1, 1, -2, -2))
             painter.restore()
 
+
+class DeleteButtonDelegate(QStyledItemDelegate):
+    clicked = Signal(int)
+
+    def __init__(self, view):
+        super().__init__(view)
+        self.view = view
+        self._font = QFont("Segoe UI", 10, QFont.Bold)
+
+    @staticmethod
+    def _button_rect(rect):
+        dx = max(0, (rect.width() - 24) // 2)
+        dy = max(0, (rect.height() - 22) // 2)
+        return rect.adjusted(dx, dy, -dx, -dy)
+
+    def paint(self, painter, option, index):
+        styled = QStyleOptionViewItem(option)
+        self.initStyleOption(styled, index)
+        current = self.view.currentIndex()
+        if option.state & QStyle.State_Selected:
+            styled.state = option.state & ~QStyle.State_Selected
+            styled.backgroundBrush = QColor(
+                "#D6E8FF" if current.isValid() and index == current else "#EEF5FF"
+            )
+        QApplication.style().drawControl(QStyle.CE_ItemViewItem, styled, painter, self.view)
+
+        button_rect = self._button_rect(option.rect)
+        hovered = bool(option.state & QStyle.State_MouseOver)
+
+        painter.save()
+        painter.setRenderHint(QPainter.Antialiasing, True)
+        painter.setPen(QPen(QColor("#EF4444" if hovered else "#CBD5E1")))
+        painter.setBrush(QColor("#EF4444" if hovered else "#E2E8F0"))
+        painter.drawRoundedRect(button_rect, 4, 4)
+        painter.setFont(self._font)
+        painter.setPen(QColor("#FFFFFF" if hovered else "#64748B"))
+        painter.drawText(button_rect, Qt.AlignCenter, "✕")
+        painter.restore()
+
+        if current.isValid() and index == current:
+            painter.save()
+            painter.setPen(QPen(QColor("#1D4ED8"), 2))
+            painter.setBrush(Qt.NoBrush)
+            painter.drawRect(option.rect.adjusted(1, 1, -2, -2))
+            painter.restore()
+
+    def editorEvent(self, event, model, option, index):
+        if event.type() not in (QEvent.MouseButtonPress, QEvent.MouseButtonRelease):
+            return False
+        if event.button() != Qt.LeftButton:
+            return False
+
+        button_rect = self._button_rect(option.rect)
+        if not button_rect.contains(event.pos()):
+            return False
+        if event.type() == QEvent.MouseButtonRelease:
+            self.clicked.emit(index.row())
+        return True
 
 class SpreadsheetTableView(QTableView):
     requestAddAdjustment = Signal(int)  # row index
@@ -83,6 +141,11 @@ class SpreadsheetTableView(QTableView):
         self.setWordWrap(True)
         self._row_selection_delegate = RowSelectionDelegate(self, self)
         self.setItemDelegate(self._row_selection_delegate)
+        self._delete_button_delegate = DeleteButtonDelegate(self)
+        self._delete_button_delegate.clicked.connect(self.requestDeleteRow.emit)
+        self.setItemDelegateForColumn(7, self._delete_button_delegate)
+        self.setMouseTracking(True)
+        self.viewport().setMouseTracking(True)
         self.setContextMenuPolicy(Qt.CustomContextMenu)
         self.customContextMenuRequested.connect(self._show_context_menu)
 
@@ -91,6 +154,15 @@ class SpreadsheetTableView(QTableView):
         if event.type() == QEvent.ToolTip and isinstance(event, QHelpEvent):
             idx = self.indexAt(event.pos())
             if idx.isValid() and self.model():
+                if idx.column() == getattr(self.model(), "COL_DELETE", 7):
+                    rows = getattr(self.model(), "rows", ())
+                    if 0 <= idx.row() < len(rows) and rows[idx.row()].row_type == "SECTION":
+                        text = "Xóa toàn bộ mục lớn này"
+                    else:
+                        text = "Xóa dòng này"
+                    QToolTip.showText(event.globalPos(), text, self, self.visualRect(idx), 8000)
+                    return True
+
                 value = self.model().data(idx, Qt.DisplayRole)
                 text = str(value or "")
                 rect = self.visualRect(idx)
@@ -120,13 +192,8 @@ class SpreadsheetTableView(QTableView):
     def setModel(self, model):
         super().setModel(model)
         if model:
-            model.modelReset.connect(self._refresh_row_widgets)
-            model.layoutChanged.connect(self._refresh_row_widgets)
-            model.rowsInserted.connect(lambda *_: self._refresh_row_widgets())
-            model.rowsRemoved.connect(lambda *_: self._refresh_row_widgets())
             self.selectionModel().currentChanged.connect(lambda *_: self.viewport().update())
             self._apply_column_widths()
-            self._refresh_row_widgets()
 
     def _apply_column_widths(self):
         h = self.horizontalHeader()
@@ -140,71 +207,13 @@ class SpreadsheetTableView(QTableView):
         h.resizeSection(7, 46)   # Delete button
         h.setSectionResizeMode(7, QHeaderView.Fixed)
 
-    def _on_delete_button_clicked(self, sender_btn):
-        m = self.model()
-        if not m:
-            return
-        del_col = getattr(m, "COL_DELETE", 7)
-        pos = sender_btn.mapTo(self.viewport(), sender_btn.rect().center())
-        idx = self.indexAt(pos)
-        if idx.isValid() and idx.column() == del_col:
-            self.requestDeleteRow.emit(idx.row())
-
-    def _refresh_row_widgets(self):
-        m = self.model()
-        if not m:
-            return
-
-        del_col = getattr(m, "COL_DELETE", 7)
-        for r in range(m.rowCount()):
-            ref = m.rows[r] if r < len(m.rows) else None
-            idx = m.index(r, del_col)
-            existing = self.indexWidget(idx)
-            if ref and ref.row_type in ("SECTION", "MAIN", "ADJ"):
-                if existing is not None:
-                    existing_button = existing.findChild(QPushButton)
-                    if existing_button is not None:
-                        existing_button.setToolTip(
-                            "Xóa toàn bộ mục lớn này"
-                            if ref.row_type == "SECTION" else "Xóa dòng này"
-                        )
-                    continue
-                container = QWidget()
-                container.setStyleSheet("background-color: transparent;")
-                c_layout = QHBoxLayout(container)
-                c_layout.setContentsMargins(0, 0, 0, 0)
-                c_layout.setAlignment(Qt.AlignCenter)
-
-                btn = QPushButton("✕")
-                btn.setFixedSize(24, 22)
-                btn.setCursor(Qt.PointingHandCursor)
-                btn.setToolTip(
-                    "Xóa toàn bộ mục lớn này"
-                    if ref.row_type == "SECTION" else "Xóa dòng này"
-                )
-                btn.setStyleSheet("""
-                    QPushButton {
-                        background-color: #E2E8F0;
-                        color: #64748B;
-                        border: 1px solid #CBD5E1;
-                        border-radius: 4px;
-                        font-weight: bold;
-                        font-size: 11px;
-                        padding: 0;
-                    }
-                    QPushButton:hover {
-                        background-color: #EF4444;
-                        color: #FFFFFF;
-                        border-color: #EF4444;
-                    }
-                """)
-                btn.clicked.connect(lambda _, b=btn: self._on_delete_button_clicked(b))
-                c_layout.addWidget(btn)
-
-                self.setIndexWidget(idx, container)
-            else:
-                if existing is not None:
-                    self.setIndexWidget(idx, None)
+    def mouseMoveEvent(self, event):
+        index = self.indexAt(event.pos())
+        if index.isValid() and index.column() == getattr(self.model(), "COL_DELETE", 7):
+            self.viewport().setCursor(Qt.PointingHandCursor)
+        else:
+            self.viewport().unsetCursor()
+        super().mouseMoveEvent(event)
 
     def keyPressEvent(self, event):
         # Alt+Up or Ctrl+Up -> Move Row Up

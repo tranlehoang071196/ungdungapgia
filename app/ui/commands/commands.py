@@ -106,6 +106,20 @@ class AddMainBlockCommand(QUndoCommand):
     def undo(self):
         self.model.remove_block(self.block)
 
+
+class AddMainBlocksCommand(QUndoCommand):
+    def __init__(self, model, blocks: List[MainItemBlock], description: str = "Thêm các mục"):
+        super().__init__(description)
+        self.model = model
+        self.blocks = list(blocks)
+
+    def redo(self):
+        self.model.add_blocks(self.blocks)
+
+    def undo(self):
+        self.model.remove_blocks(self.blocks)
+
+
 class DeleteMainBlockCommand(QUndoCommand):
     def __init__(self, model, block: MainItemBlock, index: int, description: str = "Xóa mục"):
         super().__init__(description)

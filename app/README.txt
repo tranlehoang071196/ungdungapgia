@@ -22,5 +22,6 @@ HƯỚNG DẪN SỬ DỤNG:
 
 3. LƯU Ý DỮ LIỆU:
    - File "data/du_lieu_qd46.json" chứa 1.778 hạng mục chuẩn của Quyết định 46/2025/QĐ-UBND.
-   - Toàn bộ hồ sơ đang làm việc được tự động lưu liên tục vào "autosave_session.apgia" và thư mục "backups/".
+   - Hồ sơ chính (.apgia) được lưu tại vị trí người dùng chọn bằng chức năng Lưu/Lưu thành.
+   - Trên Windows, bản phục hồi tự động nằm trong "%LOCALAPPDATA%\ApGia\Recovery"; bản sao lưu theo thời gian nằm trong thư mục con "backups" (mỗi 15 phút, giữ tối đa 10 bản gần nhất).
 ========================================================================

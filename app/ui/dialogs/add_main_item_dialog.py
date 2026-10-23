@@ -5,7 +5,7 @@ Includes multi-criteria relevance search, category tabs, composite tree sub-opti
 and interactive quantity input.
 """
 from typing import Optional, Dict, Any, List
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit,
     QPushButton, QTableWidget, QTableWidgetItem, QHeaderView,
@@ -28,6 +28,10 @@ class AddMainItemDialog(QDialog):
         self.result_data: Optional[Dict[str, Any]] = None
 
         self.filtered_items: List[Dict[str, Any]] = []
+        self._search_timer = QTimer(self)
+        self._search_timer.setSingleShot(True)
+        self._search_timer.setInterval(120)
+        self._search_timer.timeout.connect(self._filter_results)
 
         self._init_ui()
         self._filter_results()
@@ -72,7 +76,8 @@ class AddMainItemDialog(QDialog):
                 border-color: #2563EB;
             }
         """)
-        self.txt_search.textChanged.connect(self._filter_results)
+        self.txt_search.textChanged.connect(self._schedule_filter_results)
+        self.txt_search.returnPressed.connect(self._filter_results)
         search_box.addWidget(self.txt_search, 1)
 
         btn_clear = QPushButton("✕")
@@ -296,7 +301,11 @@ class AddMainItemDialog(QDialog):
 
         layout.addWidget(btm_box)
 
+    def _schedule_filter_results(self):
+        self._search_timer.start()
+
     def _filter_results(self):
+        self._search_timer.stop()
         query = self.txt_search.text().strip()
         cat_idx = self.cat_group.checkedId()
         _, cat_filter = self.categories[cat_idx if cat_idx >= 0 else 0]
@@ -305,27 +314,28 @@ class AddMainItemDialog(QDialog):
         self.filtered_items = items
         self.lbl_count.setText(f"Tìm thấy: {len(items)} mục (Hiển thị tối đa 60 mục phù hợp nhất)")
 
-        self.table.setRowCount(len(items))
-        for row, it in enumerate(items):
-            # 0. Name
-            item_name = QTableWidgetItem(it.get("name", ""))
-            self.table.setItem(row, 0, item_name)
+        self.table.setUpdatesEnabled(False)
+        try:
+            self.table.setRowCount(len(items))
+            for row, it in enumerate(items):
+                item_name = QTableWidgetItem(it.get("name", ""))
+                self.table.setItem(row, 0, item_name)
 
-            # 1. Category
-            item_cat = QTableWidgetItem(it.get("category", ""))
-            item_cat.setTextAlignment(Qt.AlignCenter)
-            self.table.setItem(row, 1, item_cat)
+                item_cat = QTableWidgetItem(it.get("category", ""))
+                item_cat.setTextAlignment(Qt.AlignCenter)
+                self.table.setItem(row, 1, item_cat)
 
-            # 2. Unit
-            item_unit = QTableWidgetItem(it.get("unit", ""))
-            item_unit.setTextAlignment(Qt.AlignCenter)
-            self.table.setItem(row, 2, item_unit)
+                item_unit = QTableWidgetItem(it.get("unit", ""))
+                item_unit.setTextAlignment(Qt.AlignCenter)
+                self.table.setItem(row, 2, item_unit)
 
-            # 3. Price
-            price_val = it.get("price", 0)
-            item_price = QTableWidgetItem(format_currency(price_val) if price_val > 0 else "Theo quy cách")
-            item_price.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
-            self.table.setItem(row, 3, item_price)
+                price_val = it.get("price", 0)
+                item_price = QTableWidgetItem(format_currency(price_val) if price_val > 0 else "Theo quy cách")
+                item_price.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
+                self.table.setItem(row, 3, item_price)
+        finally:
+            self.table.setUpdatesEnabled(True)
+            self.table.viewport().update()
 
     def _on_table_selection_changed(self):
         selected_rows = self.table.selectionModel().selectedRows()

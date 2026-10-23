@@ -23,7 +23,6 @@
    - Mở 'gemini.google.com', tải ảnh hoặc PDF biên bản kiểm đếm viết tay lên và dán prompt gửi đi.
    - Copy kết quả trả về từ Gemini Web dán vào phần mềm, bấm '⚡ Đối Soát & Áp Giá QĐ 46'.
    - Phần mềm tự động bóc tách, trích xuất chủ hộ, tính khối lượng và khớp đơn giá chuẩn QĐ 46!
-   - Hoàn toàn miễn phí, không cần bất kỳ API Key hay cài đặt phức tạp nào.
 
 4. CÁC PHÍM TẮT THƯỜNG DÙNG:
    - Ctrl + N: Thêm dòng trống tự do (ngoài QĐ 46) / Tạo dự án mới.
@@ -31,3 +30,9 @@
    - Ctrl + Z / Ctrl + Y: Hoàn tác / Làm lại.
    - Alt + ↑ / Alt + ↓: Di chuyển vị trí dòng lên / xuống.
    - Chuột phải: Menu tác vụ đa năng (chuyển trong/ngoài mốc, đổi tên, tra cứu lại...).
+
+5. LƯU HỒ SƠ VÀ PHỤC HỒI:
+   - Hồ sơ chính có đuôi .apgia được lưu tại vị trí người dùng chọn bằng chức năng Lưu hoặc Lưu thành. Hãy lưu dự án mới thành file .apgia để có thể mở lại sau sự cố.
+   - Khi chỉnh sửa, ứng dụng tự lưu bản phục hồi sau khoảng 0,5 giây. Trên Windows, mở File Explorer và nhập %LOCALAPPDATA%\ApGia\Recovery để xem thư mục phục hồi.
+   - Khi mở lại một hồ sơ đã lưu, nếu bản phục hồi mới hơn file .apgia, ứng dụng sẽ hỏi có khôi phục bản đó không.
+   - Bản sao lưu theo thời gian nằm trong %LOCALAPPDATA%\ApGia\Recovery\backups, được tạo mỗi 15 phút và giữ tối đa 10 bản gần nhất. Có thể mở một bản .apgia trong thư mục này bằng chức năng Mở hồ sơ.

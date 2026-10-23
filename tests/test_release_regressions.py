@@ -131,8 +131,6 @@ class UserConfigMigrationTests(unittest.TestCase):
             user_file = temp_path / "profile" / "ApGia" / "user_config.json"
             legacy_file.parent.mkdir(parents=True)
             legacy_payload = {
-                "gemini_api_key": "fixture-key",
-                "gemini_model": "fixture-model",
                 "pdf_render_dpi": 220,
                 "recent_files": [],
             }
@@ -146,8 +144,6 @@ class UserConfigMigrationTests(unittest.TestCase):
                 self.assertTrue(config_manager.save_user_config({"pdf_render_dpi": 180}))
                 saved = json.loads(user_file.read_text(encoding="utf-8"))
 
-            self.assertEqual(saved["gemini_api_key"], "fixture-key")
-            self.assertEqual(saved["gemini_model"], "fixture-model")
             self.assertEqual(saved["pdf_render_dpi"], 180)
             self.assertEqual(json.loads(legacy_file.read_text(encoding="utf-8")), legacy_payload)
 
@@ -201,18 +197,6 @@ class MatcherRegressionTests(unittest.TestCase):
         self.assertTrue(result.is_matched)
         self.assertGreater(result.display_price, 0)
         self.assertGreater(result.display_amount, 0)
-
-    def test_api_key_helpers_use_temporary_settings_file(self) -> None:
-        with tempfile.TemporaryDirectory() as temp_dir:
-            temp_config = Path(temp_dir) / "user_config.json"
-            missing_legacy_file = Path(temp_dir) / "missing" / "user_config.json"
-            with (
-                patch.object(config_manager, "CONFIG_FILE", temp_config),
-                patch.object(config_manager, "LEGACY_CONFIG_FILE", missing_legacy_file),
-            ):
-                self.assertTrue(config_manager.set_gemini_api_key("fixture-key-for-test"))
-                self.assertEqual(config_manager.get_gemini_api_key(), "fixture-key-for-test")
-
 
 class MainWindowIntegrationTests(unittest.TestCase):
     @classmethod

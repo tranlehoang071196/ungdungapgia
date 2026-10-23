@@ -1,6 +1,5 @@
 """
-Dialog for pasting and parsing AI output from Gemini Web / ChatGPT / Claude / Excel
-without requiring an active API key or consuming API quota.
+Dialog for pasting and parsing AI output from Gemini Web / ChatGPT / Claude / Excel.
 """
 from typing import Dict, Any, List, Tuple
 from PySide6.QtCore import Qt
@@ -36,8 +35,7 @@ class PasteAIOutputDialog(QDialog):
         h_layout.addWidget(lbl_title)
 
         lbl_desc = QLabel(
-            "Tận dụng tài khoản Gemini Pro hoặc ChatGPT của bạn để bóc tách file PDF dài không giới hạn quota,\n"
-            "sau đó dán kết quả vào đây để phần mềm tự động đối soát và áp giá chuẩn QĐ 46 Hà Tĩnh."
+            "Dán kết quả nhận dạng từ Gemini Web hoặc ChatGPT để đối soát và áp giá theo QĐ 46 Hà Tĩnh."
         )
         lbl_desc.setStyleSheet("color: #CCFBF1; font-size: 11px;")
         lbl_desc.setWordWrap(True)

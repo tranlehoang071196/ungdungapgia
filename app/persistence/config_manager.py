@@ -21,8 +21,6 @@ LEGACY_CONFIG_FILE: Path = get_base_dir() / "user_config.json"
 _CONFIG_LOCK = threading.RLock()
 
 DEFAULT_CONFIG: Dict[str, Any] = {
-    "gemini_api_key": "",
-    "gemini_model": "gemini-3.6-flash",
     "pdf_render_dpi": 150,
     "recent_files": []
 }
@@ -36,14 +34,10 @@ def load_user_config() -> Dict[str, Any]:
             with config_source.open("r", encoding="utf-8") as f:
                 saved = json.load(f)
             if isinstance(saved, dict):
-                config.update(saved)
+                config.update({key: value for key, value in saved.items() if key in DEFAULT_CONFIG})
         except (OSError, json.JSONDecodeError, TypeError):
             # Keep the user's damaged file intact so it can be recovered.
             logger.warning("Không đọc được cấu hình tại %s", config_source, exc_info=True)
-    if not isinstance(config.get("gemini_api_key"), str):
-        config["gemini_api_key"] = ""
-    if not isinstance(config.get("gemini_model"), str):
-        config["gemini_model"] = DEFAULT_CONFIG["gemini_model"]
     if not isinstance(config.get("recent_files"), list):
         config["recent_files"] = []
     return config
@@ -66,11 +60,11 @@ def _save_user_config_locked(config: Dict[str, Any]) -> bool:
                     saved = json.load(f)
                 if not isinstance(saved, dict):
                     return False
-                current.update(saved)
+                current.update({key: value for key, value in saved.items() if key in DEFAULT_CONFIG})
             except (OSError, json.JSONDecodeError, TypeError):
                 logger.warning("Không đọc được cấu hình tại %s", config_source, exc_info=True)
                 return False
-        current.update(config)
+        current.update({key: value for key, value in config.items() if key in DEFAULT_CONFIG})
         CONFIG_FILE.parent.mkdir(parents=True, exist_ok=True)
         fd, temporary = tempfile.mkstemp(dir=CONFIG_FILE.parent, prefix=".user-config-", suffix=".tmp")
         with os.fdopen(fd, "w", encoding="utf-8") as f:
@@ -88,21 +82,6 @@ def _save_user_config_locked(config: Dict[str, Any]) -> bool:
                 os.unlink(temporary)
             except OSError:
                 pass
-
-def get_gemini_api_key() -> str:
-    """Return the configured Gemini key or the ``GEMINI_API_KEY`` value."""
-    cfg = load_user_config()
-    key_value = cfg.get("gemini_api_key", "")
-    key = key_value.strip() if isinstance(key_value, str) else ""
-    if not key:
-        # Fallback to environment variable if set
-        env_key = os.environ.get("GEMINI_API_KEY", "")
-        key = env_key.strip() if isinstance(env_key, str) else ""
-    return key
-
-def set_gemini_api_key(api_key: str) -> bool:
-    """Store a Gemini API key in the per-user settings file."""
-    return save_user_config({"gemini_api_key": api_key.strip() if isinstance(api_key, str) else ""})
 
 def get_recent_files() -> List[Dict[str, Any]]:
     """Return valid recent-file entries from the saved settings."""

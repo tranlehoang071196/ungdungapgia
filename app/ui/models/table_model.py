@@ -660,6 +660,29 @@ class CompensationTableModel(QAbstractTableModel):
         self.endResetModel()
         self.totalAmountChanged.emit(self.household.total_amount)
 
+    def add_blocks(self, blocks: List[MainItemBlock]):
+        blocks = list(blocks)
+        if not blocks:
+            return
+        self.beginResetModel()
+        self.household.blocks.extend(blocks)
+        self._rebuild_row_mapping()
+        self.endResetModel()
+        self.totalAmountChanged.emit(self.household.total_amount)
+
+    def remove_blocks(self, blocks: List[MainItemBlock]):
+        block_ids = {id(block) for block in blocks}
+        if not block_ids or not any(id(block) in block_ids for block in self.household.blocks):
+            return
+        self.beginResetModel()
+        self.household.blocks = [
+            block for block in self.household.blocks
+            if id(block) not in block_ids
+        ]
+        self._rebuild_row_mapping()
+        self.endResetModel()
+        self.totalAmountChanged.emit(self.household.total_amount)
+
     def insert_block(self, index: int, block: MainItemBlock):
         self.beginResetModel()
         self.household.blocks.insert(index, block)

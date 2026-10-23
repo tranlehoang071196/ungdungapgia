@@ -1,14 +1,14 @@
 """
 Module to parse pasted output from AI Web chats (Gemini Web, ChatGPT, Claude)
 or direct Excel/Word copies into structured inventory data for AutoPricingMatcher.
-Strictly mirrors the parsing, continuation merging, and note filtering standards of the official Scan API.
+Normalizes pasted AI output into the app's stable inventory schema.
 """
 import re
 import json
 from typing import Dict, Any, List, Optional, Tuple
 from core.calculator import eval_expr, finite_number, try_eval_expr
 from data.qd46_repo import remove_accents
-from core.ai_scanner import _merge_page_continuations, normalize_general_info
+from core.ai_paste_helpers import _merge_page_continuations, normalize_general_info
 
 WEB_PROMPT_TEMPLATE = """Bạn là trợ lý AI chuyên nhận dạng chữ viết tay và số hóa bảng biểu (OCR) từ tài liệu sang định dạng JSON.
 Nhiệm vụ của bạn là đọc kỹ toàn bộ nội dung từ tệp PDF / hình ảnh biên bản kiểm đếm tài sản đính kèm và trích xuất dữ liệu có cấu trúc theo đúng hướng dẫn dưới đây.
@@ -401,7 +401,7 @@ def parse_pasted_ai_output(text: str) -> Dict[str, Any]:
     """
     Parses any text output from Gemini/ChatGPT/Claude/Excel.
     Supports JSON, Markdown tables, and TSV tables.
-    Applies multi-page continuation merging and strict schema normalization identical to Scan API.
+    Applies multi-page continuation merging and schema normalization.
     Returns:
     {
         "thong_tin_chung": {...},

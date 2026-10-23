@@ -136,7 +136,7 @@ class CatalogSidebar(QFrame):
             sec_f = "MỤC III (CÂY CỐI, HOA MÀU)"
 
         self.current_results = self.repo.search(q, section_filter=sec_f, max_results=100)
-        self.catalog_model.removeRows(0, self.catalog_model.rowCount())
+        rows = []
 
         for it in self.current_results:
             n = QStandardItem(str(it.get("name", "")))
@@ -148,7 +148,16 @@ class CatalogSidebar(QFrame):
             u.setTextAlignment(Qt.AlignCenter)
             p.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
 
-            self.catalog_model.appendRow([n, u, p])
+            rows.append([n, u, p])
+
+        self.catalog_view.setUpdatesEnabled(False)
+        try:
+            self.catalog_model.removeRows(0, self.catalog_model.rowCount())
+            if rows:
+                self.catalog_model.invisibleRootItem().appendRows(rows)
+        finally:
+            self.catalog_view.setUpdatesEnabled(True)
+            self.catalog_view.viewport().update()
 
         if self.current_results:
             self.catalog_view.selectRow(0)
