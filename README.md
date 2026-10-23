@@ -46,11 +46,11 @@ python -m pip install -r requirements-dev.txt
 python -m PyInstaller --clean --noconfirm Ap_Gia_QD46_HaTinh.spec
 ```
 
-Đầu ra dự kiến là `dist\Ap_Gia_QD46_HaTinh.exe`. `installer.iss` dùng tệp này cùng hướng dẫn sử dụng; để tạo bộ cài cần cài Inno Setup 6 và chạy `ISCC.exe installer.iss` từ thư mục gốc. Cấu hình bộ cài dùng tên ứng dụng và tên tệp thực tế. Phiên bản phát hành, nhà phát hành và chữ ký số chưa được khai báo vì workspace chưa cung cấp thông tin đã xác nhận.
+Đầu ra dự kiến là `dist\Ap_Gia_QD46_HaTinh.exe`. `installer.iss` dùng tệp này cùng hướng dẫn sử dụng; để tạo bộ cài cần cài Inno Setup 6 và chạy `ISCC.exe installer.iss` từ thư mục gốc. Khi phát hành qua tag `vX.Y.Z`, workflow tự đặt phiên bản đó cho bộ cài. Nhà phát hành và chữ ký số chưa được cấu hình.
 
 ## Tải bản phát hành
 
-Khi có bản phát hành, tải tệp cài đặt hoặc bản portable tại [trang Releases](https://github.com/tranlehoang071196/ungdungapgia/releases). Repository đã được xác minh; hiện chưa có bản phát hành.
+Tải bộ cài Windows hoặc bản portable tại [trang Releases](https://github.com/tranlehoang071196/ungdungapgia/releases).
 
 ## Dữ liệu và cấu hình người dùng
 
