@@ -179,10 +179,25 @@ async function deleteRow(row_type, block_id, adj_id) {
   }
   if (ASSIGN_CODE_TARGET_BLOCK === block_id) setCatalogTarget("");
   const st = await api().delete_row(row_type, block_id, adj_id || "");
-  if (SELECTED_ROW && SELECTED_ROW.block_id === block_id && (SELECTED_ROW.adj_id || "") === (adj_id || "")) {
-    SELECTED_ROW = null;
+  if (row_type === "ADJ") {
+    if (SELECTED_ROW && SELECTED_ROW.block_id === block_id && (SELECTED_ROW.adj_id || "") === (adj_id || "")) {
+      SELECTED_ROW = { row_type: "MAIN", block_id, adj_id: "", field: "qty" };
+    }
+    applyState(st);
+    const inspBid = (SELECTED_ROW && SELECTED_ROW.block_id) || (CURRENT_INSPECTOR && CURRENT_INSPECTOR.block_id) || "";
+    if (inspBid === block_id) {
+      await loadBlockInspector(block_id);
+    }
+  } else {
+    if (SELECTED_ROW && SELECTED_ROW.block_id === block_id) {
+      SELECTED_ROW = null;
+    }
+    if (CURRENT_INSPECTOR && CURRENT_INSPECTOR.block_id === block_id) {
+      CURRENT_INSPECTOR = null;
+    }
+    applyState(st);
+    renderInspector();
   }
-  applyState(st);
   showToast("Đã xóa dòng — nhấn Ctrl+Z để hoàn tác");
 }
 
@@ -192,12 +207,28 @@ async function moveSelectedRow(dir) {
   applyState(st);
 }
 
+let LAST_ISSUE_JUMP_BID = "";
+
 function jumpToFirstIssue() {
   const issues = (APP_STATE && APP_STATE.validation_issues) || [];
   if (!issues.length) return;
-  const bid = issues[0].block_id;
+  const uniqueIds = [];
+  for (const it of issues) {
+    if (it && it.block_id && !uniqueIds.includes(it.block_id)) {
+      uniqueIds.push(it.block_id);
+    }
+  }
+  if (!uniqueIds.length) return;
+
+  const curBid = (SELECTED_ROW && SELECTED_ROW.block_id) || LAST_ISSUE_JUMP_BID;
+  const curIdx = uniqueIds.indexOf(curBid);
+  const nextIdx = curIdx >= 0 ? (curIdx + 1) % uniqueIds.length : 0;
+  const bid = uniqueIds[nextIdx];
+  LAST_ISSUE_JUMP_BID = bid;
+
   selectTableRow("MAIN", bid, "", "qty");
-  const tr = document.querySelector(`tr[data-block-id="${bid}"]`);
+  const tr = document.querySelector(`tr[data-row-type="MAIN"][data-block-id="${bid}"]`)
+    || document.querySelector(`tr[data-block-id="${bid}"]`);
   if (tr) tr.scrollIntoView({ behavior: "smooth", block: "center" });
 }
 
