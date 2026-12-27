@@ -122,22 +122,38 @@ def match_pl02_size(
             if "moi trong" in combined_clean and "moi trong" in sz_clean:
                 chosen = sz
                 break
-            if any(
-                k in combined_clean
-                for k in [
-                    "phat trien on dinh",
-                    "phat trien binh thuong",
-                    "sinh truong phat trien",
-                    "ptod",
-                    "ptbt",
-                    "stptod",
-                    "stptbt",
-                    "chua co qua",
-                    "chua cho qua",
-                    "chua co hoa",
-                    "chua co buong",
-                ]
-            ) and any(k in sz_clean for k in ["on dinh", "chua co qua", "chua cho qua", "chua co hoa", "chua cho thu"]):
+            if (
+                any(
+                    k in combined_clean
+                    for k in [
+                        "phat trien on dinh",
+                        "phat trien binh thuong",
+                        "sinh truong phat trien",
+                        "sinh truong",
+                        "ptod",
+                        "ptos",
+                        "pt0d",
+                        "pt0s",
+                        "ptbt",
+                        "stptod",
+                        "stptbt",
+                        "chua co qua",
+                        "chua cho qua",
+                        "chua co hoa",
+                        "chua co buong",
+                    ]
+                )
+                and not any(k in combined_clean for k in ["moi trong", "co buong", "co qua", "da co qua"])
+                and any(k in sz_clean for k in ["on dinh", "chua co qua", "chua cho qua", "chua co hoa", "chua cho thu"])
+            ):
+                chosen = sz
+                break
+            if (
+                "co hoa" in combined_clean
+                and "chua co hoa" not in combined_clean
+                and "co hoa" in sz_clean
+                and "chua co hoa" not in sz_clean
+            ):
                 chosen = sz
                 break
             if (

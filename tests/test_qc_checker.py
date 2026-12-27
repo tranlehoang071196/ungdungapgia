@@ -273,6 +273,24 @@ class TestProjectQcChecker(unittest.TestCase):
         })
         self.assertEqual(res_pu.block.code, "PL4.4.15")
 
+    def test_banana_sinh_truong_ptos_matches_qc02_i_10_2(self):
+        from core.auto_matcher import AutoPricingMatcher
+        from data.catalog_repo import CatalogRepository
+
+        repo = CatalogRepository(str(APP_DIR / "data" / "don_gia_2026.json"))
+        matcher = AutoPricingMatcher(repo, default_he_so_nha=1.15)
+        res = matcher.match_item({
+            "ten_tai_san": "Cây chuối",
+            "quy_cach_kich_thuoc": "Loại sinh trưởng PTOS",
+            "dvt": "cây",
+            "khoi_luong": 84,
+            "ma_qd": "PL02.I.10",
+        })
+        self.assertEqual(res.block.code, "PL02.I.10")
+        self.assertEqual(len(res.block.adjustments), 1)
+        self.assertEqual(res.block.adjustments[0].code, "QC02.I.10.2")
+        self.assertEqual(res.block.adjustments[0].price, 50_000.0)
+
 
 if __name__ == "__main__":
     unittest.main()
