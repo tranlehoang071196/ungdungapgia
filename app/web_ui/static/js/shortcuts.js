@@ -80,6 +80,9 @@ document.addEventListener("keydown", (e) => {
   } else if (e.key === "Delete" && !inInput && SELECTED_ROW) {
     e.preventDefault();
     deleteRow(SELECTED_ROW.row_type, SELECTED_ROW.block_id, SELECTED_ROW.adj_id || "");
+  } else if (e.key === "F2" && !inInput && SELECTED_ROW) {
+    e.preventDefault();
+    if (typeof editSelectedCellWithF2 === "function") editSelectedCellWithF2();
   } else if (e.key === "F4") {
     e.preventDefault();
     toggleRightPane();

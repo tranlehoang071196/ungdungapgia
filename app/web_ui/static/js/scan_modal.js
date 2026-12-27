@@ -145,11 +145,19 @@ function populateScanDirectEditor() {
   rawEl.textContent = r.raw_text ? `BBKĐ: ${r.raw_text}` : (r.review_reason || "");
   rawEl.title = r.raw_text || r.review_reason || "";
   document.getElementById("scan-ed-name").value = r.name || "";
+  autoResizeScanName();
   document.getElementById("scan-ed-unit").value = r.unit || "";
   document.getElementById("scan-ed-qty").value = r.qty_expr || r.qty_display || "";
   document.getElementById("scan-ed-price").value = r.price_expr || (r.base_price ? String(Math.round(r.base_price)) : "");
   document.getElementById("scan-ed-heso").value = r.he_so_expr || String(r.he_so || 1);
   document.getElementById("scan-cat-search").value = "";
+}
+
+function autoResizeScanName() {
+  const el = document.getElementById("scan-ed-name");
+  if (!el) return;
+  el.style.height = "auto";
+  el.style.height = Math.min(96, Math.max(40, el.scrollHeight + 2)) + "px";
 }
 
 function hideScanCatDropdown() {

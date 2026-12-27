@@ -103,7 +103,7 @@ async function selectTableRow(row_type, block_id, adj_id, field = "qty") {
 }
 
 function startEditCell(td, row_type, block_id, adj_id, field, currentVal) {
-  if (td.querySelector("input")) return;
+  if (td.querySelector("input, textarea")) return;
   if (field === "price" && !PRICE_OVERRIDE_UNLOCKED) {
     const row = (APP_STATE.rows || []).find(
       (r) => r.row_type === row_type && r.block_id === block_id && (r.adj_id || "") === (adj_id || "")
@@ -114,13 +114,36 @@ function startEditCell(td, row_type, block_id, adj_id, field, currentVal) {
     }
   }
   const origHtml = td.innerHTML;
-  const inp = document.createElement("input");
-  inp.className = "cell-inline-input";
+  const origHeight = td.clientHeight;
+  const isMultiline = field === "name" || field === "notes";
+  const inp = document.createElement(isMultiline ? "textarea" : "input");
+  inp.className = isMultiline ? "cell-inline-textarea" : "cell-inline-input";
   inp.value = currentVal || "";
+  if (isMultiline) {
+    inp.rows = 1;
+    inp.spellcheck = false;
+  }
   td.innerHTML = "";
   td.appendChild(inp);
+
+  const autoResize = () => {
+    if (!isMultiline) return;
+    inp.style.height = "auto";
+    const targetH = Math.max(origHeight - 6, inp.scrollHeight + 2, 32);
+    inp.style.height = Math.min(220, targetH) + "px";
+  };
+  if (isMultiline) {
+    autoResize();
+    inp.addEventListener("input", autoResize);
+  }
+
   inp.focus();
-  inp.select();
+  if (isMultiline) {
+    // Keep cursor at end so user sees full multiline text without visual jump
+    inp.setSelectionRange(inp.value.length, inp.value.length);
+  } else {
+    inp.select();
+  }
 
   let done = false;
   const commit = async (save) => {
@@ -137,10 +160,46 @@ function startEditCell(td, row_type, block_id, adj_id, field, currentVal) {
   };
 
   inp.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") { e.preventDefault(); commit(true); }
-    else if (e.key === "Escape") { e.preventDefault(); commit(false); }
+    if (e.key === "Enter" && !(isMultiline && e.shiftKey)) {
+      e.preventDefault();
+      commit(true);
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      commit(false);
+    }
   });
   inp.addEventListener("blur", () => commit(true));
+}
+
+function editSelectedCellWithF2() {
+  if (!SELECTED_ROW || !APP_STATE || !APP_STATE.rows) return;
+  const tbody = document.getElementById("table-body");
+  if (!tbody) return;
+  const tr = Array.from(tbody.querySelectorAll("tr[data-block-id]")).find(
+    (el) => el.dataset.rowType === SELECTED_ROW.row_type
+      && el.dataset.blockId === SELECTED_ROW.block_id
+      && (el.dataset.adjId || "") === (SELECTED_ROW.adj_id || "")
+  );
+  if (!tr) return;
+  const row = APP_STATE.rows.find(
+    (r) => r.row_type === SELECTED_ROW.row_type
+      && r.block_id === SELECTED_ROW.block_id
+      && (r.adj_id || "") === (SELECTED_ROW.adj_id || "")
+  );
+  if (!row) return;
+  const field = SELECTED_ROW.field || "name";
+  const colMap = { name: 1, unit: 2, qty: 3, price: 4, he_so: 5 };
+  const td = tr.children[colMap[field] ?? 1];
+  if (!td) return;
+  let val = row.name || "";
+  if (field === "unit") val = row.unit || "";
+  else if (field === "qty") val = row.qty_expr || row.qty_display || "";
+  else if (field === "price") {
+    val = (row.row_type === "MAIN" && row.has_merged_adjs)
+      ? (row.price_expr || String(row.base_price ?? row.price ?? ""))
+      : (row.price_expr || String(row.price ?? ""));
+  } else if (field === "he_so") val = row.he_so_expr || row.he_so_display || "";
+  startEditCell(td, row.row_type, row.block_id, row.adj_id || "", field, val);
 }
 
 async function onFxKeyDown(e) {

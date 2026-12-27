@@ -450,7 +450,7 @@
       <div class="modal-body">
         <div class="form-group">
           <label>Tên dự án</label>
-          <input id="np-name" class="input" type="text" value="Dự án Bồi thường, hỗ trợ &amp; TĐC tại tỉnh Hà Tĩnh" onkeydown="if(event.key==='Enter')submitNewProject()">
+          <textarea id="np-name" class="input" rows="2" style="resize:vertical;line-height:1.4;padding:6px 8px;height:auto" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();submitNewProject();}">Dự án Bồi thường, hỗ trợ &amp; TĐC tại tỉnh Hà Tĩnh</textarea>
         </div>
         <div class="form-grid">
           <div class="form-group">
@@ -488,7 +488,7 @@
       <div class="modal-body">
         <div class="form-group">
           <label>Tên dự án</label>
-          <input id="st-name" class="input" type="text">
+          <textarea id="st-name" class="input" rows="2" style="resize:vertical;line-height:1.4;padding:6px 8px;height:auto"></textarea>
         </div>
         <div class="form-grid">
           <div class="form-group">
@@ -736,9 +736,9 @@
                 <button class="btn btn-secondary btn-sm scan-ed-del-btn" onclick="deleteActiveScanRow()" title="Xóa dòng này khỏi danh sách quét">Xóa</button>
               </div>
               <div class="scan-ed-fields">
-                <div class="scan-ed-field" style="flex:2.6;min-width:160px">
-                  <label>Nội dung hạng mục</label>
-                  <input id="scan-ed-name" class="input" type="text" onkeydown="if(event.key==='Enter')saveActiveScanRowFields()">
+                <div class="scan-ed-field" style="flex:1 1 100%;min-width:220px">
+                  <label>Nội dung hạng mục (Enter để áp giá, Shift+Enter xuống dòng)</label>
+                  <textarea id="scan-ed-name" class="input scan-ed-textarea" rows="2" oninput="autoResizeScanName()" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();saveActiveScanRowFields();}"></textarea>
                 </div>
                 <div class="scan-ed-field" style="width:58px">
                   <label>ĐVT</label>

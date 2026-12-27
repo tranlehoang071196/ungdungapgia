@@ -800,6 +800,22 @@ table.grid-table td.cell-editable:hover {
   color: var(--on-surface);
   outline: none;
 }
+.cell-inline-textarea {
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 6px;
+  border: 1.5px solid var(--primary);
+  border-radius: 4px;
+  font-family: inherit;
+  font-size: 12.5px;
+  line-height: 1.45;
+  background: #FFFFFF;
+  color: var(--on-surface);
+  outline: none;
+  resize: vertical;
+  overflow-y: auto;
+  display: block;
+}
 
 /* Sticky Bottom Footer */
 .center-footer {
@@ -1267,6 +1283,15 @@ tr.scan-row-active {
   height: 28px;
   padding: 0 7px;
   font-size: 12px;
+}
+.scan-ed-field .scan-ed-textarea {
+  height: auto;
+  min-height: 40px;
+  max-height: 96px;
+  padding: 4px 7px;
+  line-height: 1.4;
+  resize: vertical;
+  overflow-y: auto;
 }
 .scan-ed-inspector {
   max-height: 82px;
