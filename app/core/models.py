@@ -2,12 +2,12 @@
 Core domain models for Compensation Appraisal (QĐ 46 Hà Tĩnh).
 Decoupled from any GUI framework.
 """
-import unicodedata
+import re
 import uuid
 from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Any, Dict, List, Optional
-from core.calculator import amount_vnd, eval_expr, finite_number, format_expression_number, expression_value_or_number
+from core.calculator import amount_vnd, finite_number, format_expression_number, expression_value_or_number
 
 
 def _text_value(value: Any, field_name: str = "Trường văn bản") -> str:
@@ -117,6 +117,12 @@ class MainItemBlock:
     notes: str = ""
     adjustments: List[AdjustmentItem] = field(default_factory=list)
     custom_stt: bool = False
+    pricing_mode: int = 2
+    source_page: Optional[int] = None
+    source_y: Optional[int] = None
+    source_y_top: Optional[int] = None
+    source_y_bottom: Optional[int] = None
+    id: str = field(default_factory=lambda: f"blk_{uuid.uuid4().hex[:10]}")
 
     def __post_init__(self):
         if self.name:
@@ -144,26 +150,39 @@ class MainItemBlock:
     def is_composite_tree_parent(self) -> bool:
         return self.is_composite_parent
 
+    def is_adjustment_merged(self, adj: AdjustmentItem) -> bool:
+        """In Mode 1 (Section II, non-composite), only merge adjustments with the same quantity as the main item."""
+        if self.pricing_mode != 1 or not is_sec_ii(self.section) or self.is_composite_parent:
+            return False
+        try:
+            main_qty = float(expression_value_or_number(self.qty, self.qty_expr))
+            adj_qty = float(expression_value_or_number(adj.qty, adj.qty_expr))
+            return abs(main_qty - adj_qty) < 1e-6
+        except (TypeError, ValueError):
+            return False
+
     @property
     def net_unit_price(self) -> float:
-        """Unit price after adding/subtracting all child adjustments (for Section II)."""
+        """Unit price after adding/subtracting merged same-quantity child adjustments (for Section II Mode 1)."""
         base = self.base_price if self.base_price is not None else self.price
-        if is_sec_ii(self.section) and not self.is_composite_parent and self.adjustments:
+        merged_adjs = [adj for adj in self.adjustments if self.is_adjustment_merged(adj)]
+        if merged_adjs:
             exact_base = Decimal(str(finite_number(base, "Đơn giá gốc")))
-            exact_adjustments = sum((Decimal(str(finite_number(adj.price, "Đơn giá điều chỉnh"))) for adj in self.adjustments), Decimal("0"))
+            exact_adjustments = sum((Decimal(str(finite_number(adj.price, "Đơn giá điều chỉnh"))) for adj in merged_adjs), Decimal("0"))
             return float(exact_base + exact_adjustments)
-        return finite_number(base, "Đơn giá")
+        return finite_number(self.price, "Đơn giá")
 
     @property
     def direct_amount(self) -> float:
-        """Amount of the main row itself (excluding adjustments)."""
+        """Amount of the main row itself (including only merged same-quantity adjustments in Mode 1)."""
         if self.is_composite_parent:
             return 0.0
         hs = self.he_so if self.he_so is not None else (self.base_he_so if self.base_he_so is not None else 1.0)
-        if is_sec_ii(self.section) and self.adjustments:
+        merged_adjs = [adj for adj in self.adjustments if self.is_adjustment_merged(adj)]
+        if merged_adjs:
             base = self.base_price if self.base_price is not None else self.price
             net_price = Decimal(str(finite_number(base, "Đơn giá gốc"))) + sum(
-                (Decimal(str(finite_number(adj.price, "Đơn giá điều chỉnh"))) for adj in self.adjustments),
+                (Decimal(str(finite_number(adj.price, "Đơn giá điều chỉnh"))) for adj in merged_adjs),
                 Decimal("0")
             )
             qty = expression_value_or_number(self.qty, self.qty_expr)
@@ -178,14 +197,17 @@ class MainItemBlock:
         """Total amount of the main block including all child adjustments/specifications."""
         if self.is_composite_parent:
             return sum(adj.amount for adj in self.adjustments)
-        if is_sec_ii(self.section):
-            # For Section II regular items: The main row's unit price already incorporates the net adjustments.
-            return self.direct_amount
-        adj_total = sum(adj.amount for adj in self.adjustments)
-        return self.direct_amount + adj_total
+        standalone_adj_total = sum(adj.amount for adj in self.adjustments if not self.is_adjustment_merged(adj))
+        return self.direct_amount + standalone_adj_total
 
     def to_dict(self) -> Dict[str, Any]:
+        slim_raw: Dict[str, Any] = {}
+        if isinstance(self.raw_item, dict) and self.raw_item:
+            for k in ("code", "name", "pl", "unit", "price", "category", "group"):
+                if k in self.raw_item and self.raw_item[k] not in (None, ""):
+                    slim_raw[k] = self.raw_item[k]
         return {
+            "id": self.id,
             "stt": self.stt,
             "name": self.name,
             "code": self.code,
@@ -195,14 +217,18 @@ class MainItemBlock:
             "price": self.price,
             "price_expr": self.price_expr,
             "base_price": self.base_price,
-            "raw_item": self.raw_item,
+            "raw_item": slim_raw,
             "section": self.section,
             "he_so": self.he_so,
             "he_so_expr": self.he_so_expr,
             "base_he_so": self.base_he_so,
             "notes": self.notes,
             "adjustments": [adj.to_dict() for adj in self.adjustments],
-            "custom_stt": self.custom_stt
+            "custom_stt": self.custom_stt,
+            "source_page": self.source_page,
+            "source_y": self.source_y,
+            "source_y_top": self.source_y_top,
+            "source_y_bottom": self.source_y_bottom,
         }
 
     @classmethod
@@ -269,7 +295,12 @@ class MainItemBlock:
             base_he_so=base_hs,
             notes=_text_value(data.get("notes", ""), "Ghi chú hạng mục"),
             adjustments=adjs,
-            custom_stt=bool(data.get("custom_stt", False))
+            custom_stt=bool(data.get("custom_stt", False)),
+            source_page=int(data["source_page"]) if data.get("source_page") not in (None, "") else None,
+            source_y=int(data["source_y"]) if data.get("source_y") not in (None, "") else None,
+            source_y_top=int(data["source_y_top"]) if data.get("source_y_top") not in (None, "") else None,
+            source_y_bottom=int(data["source_y_bottom"]) if data.get("source_y_bottom") not in (None, "") else None,
+            id=_text_value(data.get("id", ""), "Mã định danh hạng mục").strip() or f"blk_{uuid.uuid4().hex[:10]}",
         )
 
 @dataclass
@@ -309,6 +340,7 @@ class Household:
     })
 
     active_ngoai_moc_sections: List[str] = field(default_factory=list)
+    source_pdf_path: str = ""
 
     def get_active_ngoai_moc_sections(self, sec_prefix: str = "") -> List[str]:
         """Returns unique list of active out-of-boundary section codes (e.g. II.b, II.c, III.b)."""
@@ -474,13 +506,23 @@ class Household:
         """No-op per user requirement: keep relocation items as independent main items."""
         return
 
+    @staticmethod
+    def _has_preserved_stt(b: MainItemBlock) -> bool:
+        s = str(b.stt or "").strip()
+        if not s:
+            return False
+        if getattr(b, "custom_stt", False):
+            return True
+        return not s.isdigit()
+
     def renumber_section_i(self):
-        """Automatically renumbers all main items in Section I sequentially: 1, 2, 3..."""
+        """Automatically renumbers all main items in Section I sequentially: 1, 2, 3... preserving custom labels."""
         m_counter = 0
         for b in self.blocks:
             if is_sec_i(b.section):
                 m_counter += 1
-                b.stt = str(m_counter)
+                if not self._has_preserved_stt(b):
+                    b.stt = str(m_counter)
 
     def renumber_section_ii(self):
         """Automatically renumbers all main items in Section II sequentially: 1, 2, 3... preserving custom labels."""
@@ -494,15 +536,11 @@ class Household:
                 b_sec = "II.a" if (b.section == "II" and self.is_ngoai_moc_active("II")) else b.section
                 if b_sec == target_sec:
                     m_counter += 1
-                    if getattr(b, 'custom_stt', False) and b.stt and str(b.stt).strip():
-                        pass
-                    elif b.stt and str(b.stt).strip() and not str(b.stt).strip().isdigit():
-                        pass
-                    else:
+                    if not self._has_preserved_stt(b):
                         b.stt = str(m_counter)
 
     def renumber_section_iii(self):
-        """Automatically renumbers all main items in Section III sequentially: 1, 2, 3..."""
+        """Automatically renumbers all main items in Section III sequentially: 1, 2, 3... preserving custom labels."""
         active_secs = self.get_active_sections()
         sec_iii_list = [s for s in active_secs if is_sec_iii(s) and s != "III"]
         if not sec_iii_list:
@@ -513,7 +551,8 @@ class Household:
                 b_sec = "III.a" if (b.section == "III" and self.is_ngoai_moc_active("III")) else b.section
                 if b_sec == target_sec:
                     m_counter += 1
-                    b.stt = str(m_counter)
+                    if not self._has_preserved_stt(b):
+                        b.stt = str(m_counter)
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -533,7 +572,8 @@ class Household:
             "default_house_coefficient": self.default_house_coefficient,
             "active_ngoai_moc_sections": self.get_active_ngoai_moc_sections(),
             "section_coefficients": self.section_coefficients,
-            "section_names": self.section_names
+            "section_names": self.section_names,
+            "source_pdf_path": self.source_pdf_path,
         }
 
     @classmethod
@@ -612,7 +652,8 @@ class Household:
             default_house_coefficient=finite_number(data.get("default_house_coefficient", default_house_coefficient), "Hệ số mặc định nhà"),
             active_ngoai_moc_sections=[_text_value(code, "Mã phân nhóm") for code in active_sections],
             section_coefficients=sec_hs,
-            section_names=sec_names
+            section_names=sec_names,
+            source_pdf_path=_text_value(data.get("source_pdf_path", ""), "Đường dẫn PDF kiểm đếm"),
         )
         if hh.default_house_coefficient <= 0:
             raise ValueError("Hệ số mặc định nhà của hộ phải lớn hơn 0")
@@ -631,12 +672,14 @@ class ProjectData:
     council_name: str = "Trung tâm Phát triển quỹ đất tỉnh"
     he_so_nha_mac_dinh: float = 1.1
     footer_mode: str = "signatures"
+    pricing_mode: int = 2
     can_cu_phap_ly: List[str] = field(default_factory=lambda: [
         "Căn cứ Luật Đất đai số 31/2024/QH15 ngày 18 tháng 01 năm 2024;",
         "Căn cứ Nghị định số 88/2024/NĐ-CP ngày 15/7/2024 của Chính phủ quy định về bồi thường, hỗ trợ, tái định cư khi Nhà nước thu hồi đất;",
         "Căn cứ Nghị định số 102/2024/NĐ-CP ngày 30/7/2024 của Chính phủ quy định chi tiết thi hành một số điều của Luật Đất đai;",
         "Căn cứ Nghị định số 30/2020/NĐ-CP ngày 05/3/2020 của Chính phủ về công tác văn thư;",
-        "Căn cứ Quyết định số 46/2025/QĐ-UBND ngày 14/8/2025 của UBND tỉnh Hà Tĩnh ban hành Bảng đơn giá bồi thường thiệt hại về nhà, công trình xây dựng, cây trồng, vật nuôi khi Nhà nước thu hồi đất trên địa bàn tỉnh Hà Tĩnh;",
+        "Căn cứ Quyết định số 99/2026/QĐ-UBND ngày 08/12/2026 của UBND tỉnh Hà Tĩnh ban hành Đơn giá bồi thường thiệt hại thực tế về nhà, nhà ở, công trình xây dựng để làm căn cứ tính bồi thường khi Nhà nước thu hồi đất trên địa bàn tỉnh Hà Tĩnh;",
+        "Căn cứ Quyết định số 46/2025/QĐ-UBND ngày 14/8/2025 của UBND tỉnh Hà Tĩnh ban hành Bảng đơn giá bồi thường thiệt hại về nhà, nhà ở, công trình xây dựng, cây trồng, vật nuôi khi Nhà nước thu hồi đất trên địa bàn tỉnh Hà Tĩnh (phần cây trồng, vật nuôi);",
         "Căn cứ Quyết định phê duyệt dự án và Kế hoạch thu hồi đất, giải phóng mặt bằng của cấp có thẩm quyền;"
     ])
     members: List[str] = field(default_factory=list)
@@ -645,8 +688,55 @@ class ProjectData:
     active_household_id: str = ""
     households: List[Household] = field(default_factory=list)
 
+    def sync_pricing_mode(self, refresh_names: bool = False):
+        synthesize_fn = None
+        append_suffix_fn = None
+        if refresh_names:
+            from core.auto_matcher import synthesize_combined_item_name
+            from core.matching.post_processors import append_display_suffixes
+            synthesize_fn = synthesize_combined_item_name
+            append_suffix_fn = append_display_suffixes
+        suffix_re = re.compile(
+            r"(\s*\((?:cửa\s+sổ|có\s+khung\s+xương|\d+(?:[.,]\d+)?\s*[x×]\s*\d+(?:[.,]\d+)?)\))+\s*$",
+            re.IGNORECASE,
+        )
+        for hh in self.households:
+            for block in hh.blocks:
+                block.pricing_mode = self.pricing_mode
+                if (
+                    refresh_names
+                    and synthesize_fn is not None
+                    and is_sec_ii(block.section)
+                    and not block.is_composite_parent
+                    and block.adjustments
+                    and isinstance(block.raw_item, dict)
+                    and block.raw_item.get("name")
+                ):
+                    base_name = str(block.raw_item["name"]).strip()
+                    cur_name = str(block.name or "").strip()
+                    m_suf = suffix_re.search(cur_name)
+                    preserved_suffix = m_suf.group(0).strip() if m_suf else ""
+                    cur_core = cur_name[:m_suf.start()].strip() if m_suf else cur_name
+                    # Preserve user's completely custom-renamed items
+                    base_prefix = base_name[:12].lower()
+                    if cur_core and base_prefix and not cur_core.lower().startswith(base_prefix):
+                        continue
+                    if self.pricing_mode == 1:
+                        merged = [a for a in block.adjustments if block.is_adjustment_merged(a)]
+                        new_core = synthesize_fn(block.raw_item, base_name, merged) if merged else base_name
+                    else:
+                        new_core = base_name
+                    if preserved_suffix and preserved_suffix.lower() not in new_core.lower():
+                        new_name = f"{new_core} {preserved_suffix}"
+                    else:
+                        new_name = new_core
+                    if append_suffix_fn is not None:
+                        new_name = append_suffix_fn(block.code, new_name, cur_name, adjustments=block.adjustments)
+                    block.name = new_name
+
     @property
     def grand_total(self) -> float:
+        self.sync_pricing_mode()
         return sum(hh.total_amount for hh in self.households)
 
     def to_dict(self) -> Dict[str, Any]:
@@ -659,6 +749,7 @@ class ProjectData:
             "council_name": self.council_name,
             "he_so_nha_mac_dinh": self.he_so_nha_mac_dinh,
             "footer_mode": self.footer_mode,
+            "pricing_mode": self.pricing_mode,
             "can_cu_phap_ly": self.can_cu_phap_ly,
             "members": self.members,
             "lanh_dao_phong": self.lanh_dao_phong,

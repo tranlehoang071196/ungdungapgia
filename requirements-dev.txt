@@ -2,3 +2,7 @@
 
 # Required to build the Windows executable from the checked-in spec.
 PyInstaller==6.22.2
+
+# Code quality & testing tools (dev-only, not bundled into .exe)
+ruff==0.17.8
+pytest==9.2.0

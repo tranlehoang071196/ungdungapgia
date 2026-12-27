@@ -6,8 +6,8 @@ Normalizes pasted AI output into the app's stable inventory schema.
 import re
 import json
 from typing import Dict, Any, List, Optional, Tuple
-from core.calculator import eval_expr, finite_number, try_eval_expr
-from data.qd46_repo import remove_accents
+from core.calculator import finite_number, try_eval_expr
+from data.catalog_repo import remove_accents
 from core.ai_paste_helpers import _merge_page_continuations, normalize_general_info
 
 WEB_PROMPT_TEMPLATE = """Bạn là trợ lý AI chuyên nhận dạng chữ viết tay và số hóa bảng biểu (OCR) từ tài liệu sang định dạng JSON.
@@ -16,6 +16,7 @@ Nhiệm vụ của bạn là đọc kỹ toàn bộ nội dung từ tệp PDF / 
 LƯU Ý QUAN TRỌNG:
 - Nếu bạn chưa nhìn thấy tệp hoặc hình ảnh đính kèm, hãy thông báo nhắc người dùng tải tệp hoặc ảnh biên bản lên để bạn tiến hành đọc dữ liệu.
 - Giữ nguyên trung thực mọi số liệu, tên tài sản và phép tính trên biên bản.
+- TUYỆT ĐỐI KHÔNG tự đoán số khi chữ viết tay bị mờ, nhòe hoặc gạch sửa: nếu không chắc chắn, hãy ghi rõ `[cần kiểm tra: ...]` vào trường `ghi_chu`.
 
 HƯỚNG DẪN TRÍCH XUẤT:
 1. Thông tin tiêu đề biên bản (thong_tin_chung):
@@ -35,31 +36,38 @@ HƯỚNG DẪN TRÍCH XUẤT:
      + TUYỆT ĐỐI KHÔNG ghép các phép tính hoặc công thức kích thước vào tên tài sản (ví dụ: "(2,7 + 2,5) x 2,3" là phép tính, phải đưa vào cột quy cách và trường phep_tinh).
      + Chú ý nhận dạng đúng thuật ngữ xây dựng địa phương: "phần nhà trát toocxi" (hoặc trát tooc xi, trát tocxi - tránh nhận nhầm thành toaxi/tooxi).
    - quy_cach_kich_thuoc: Toàn bộ thông tin kích thước, kết cấu, đường kính, chiều cao, vật liệu được ghi trong cột quy cách hoặc cột tên (Ví dụ: "ĐK thân > 10cm", "Loại trồng sinh trưởng phát triển ổn định chưa có hoa", "Loại có quả", "cao 3.6m, tường 220, có WC", "móng đá hộc", "loại mới trồng").
-     + ĐẶC BIỆT chú ý trích xuất đầy đủ các yếu tố kỹ thuật phục vụ phân loại chính xác:
-       * Loại vật liệu xây: gạch đặc 110/220, gạch 4-6 lỗ 110/150, gạch táp lô 100/150, gạch 2 lỗ, đá hộc...
-       * Kết cấu trụ/giằng: bổ trụ 220, đổ trụ BTCT, trụ gạch 350, giằng khóa BTCT, dán ngói...
-       * Trát/hoàn thiện: trát 2 mặt, trát 1 mặt, không trát...
-       * Sơn/vôi: có sơn 2 mặt, có sơn 1 mặt, quét vôi ve 2 mặt, không sơn...
-       * Trần: có giật cấp trang trí hoa văn, không có khung xương (đóng trực tiếp), trần thạch cao, trần nhựa, trần gỗ...
-       * Mái: lợp bạt xếp lượn sóng, lợp tôn xốp cách nhiệt, lợp tôn nhựa lấy sáng, lợp ngói, xà gồ thép...
-       * Hàng rào/cổng: khoảng hở (ví dụ hở 15cm, tăng 8cm), có sơn tĩnh điện...
-       * Bể nước: đặt chìm dưới mặt đất, đặt nổi, không có nắp...
-       * Kích thước gạch ốp lát: ghi rõ kích thước (ví dụ 40x80, 30x45, 60x60, 80x80, 40x40, 50x50, 85x60)...
+     + ĐẶC BIỆT chú ý trích xuất đầy đủ các yếu tố kỹ thuật phục vụ áp giá & điều chỉnh chính xác:
+       * Nhà ở: số tầng (1 tầng, 2 tầng, 3-4 tầng, biệt thự, nhà gỗ nhóm II/III/IV, nhà tạm), chiều cao tầng (h = ...m), có/không đổ BT sàn mái, hệ thống điện/nước/chống sét.
+       * Chuồng trại / Mái che: loại cột (cột BTCT, cột thép, cột gạch, cột gỗ), nền (láng XM, lát gạch, nền đất), mái (tôn chống nóng/xốp cách nhiệt, tôn thường/tôn màu, Fibro XM, ngói, bạt xếp, tôn nhựa lấy sáng), xà gồ gỗ hay thép.
+       * Vật liệu xây & hoàn thiện: gạch đặc 110/220, gạch 4-6 lỗ 110/150, gạch táp lô 100/150, gạch 2 lỗ, đá hộc; bổ trụ 220, đổ trụ BTCT, trụ gạch 350, giằng khóa BTCT; trát 2 mặt/1 mặt/không trát; sơn 2 mặt/1 mặt, quét vôi ve, không sơn.
+       * Trần & ốp lát: trần thạch cao/nhựa/gỗ, giật cấp trang trí, không khung xương; kích thước gạch ốp lát (30x45, 40x40, 50x50, 60x60, 80x80...).
+       * Hàng rào / Cổng: loại cọc (cọc BTCT, cọc thép, cọc gỗ), khoảng cách cọc (ví dụ <4m, 4,5m, >5m), khoảng hở (hở 15cm, tăng 8cm), sơn tĩnh điện.
+       * Giếng đào / Giếng khoan: cấp đất (đất cấp 1, 2, 3, 4), độ sâu (sâu ...m), ĐK ngoài / ĐK thành giếng và ĐK trong / ĐK miệng giếng (nếu có cả hai thì ghi rõ cả hai để trừ ra bề dày thành đá), loại thành giếng (giếng đất / xếp đá khan / ghép đá / xây gạch / ống bi).
+       * Bể nước / Bồn tự hoại: dung tích (lít hoặc m3), vật liệu (nhựa Tân Á/Đại Thành, Composite, xây gạch 150/220), đặt chìm hay đặt nổi, có/không có nắp.
+       * Mộ: diện tích (m2), mộ xây hay mộ lắp ghép, có quét sơn/ốp lát không.
+       * Cây cối & Thủy sản: đường kính gốc/thân (cm), tình trạng sinh trưởng (mới trồng/có hoa/có quả); với thủy sản ghi rõ hình thức nuôi (thâm canh trên cát, bán thâm canh, quảng canh) và thời gian nuôi (... ngày).
    - dvt: Đơn vị tính ghi trên dòng (m2, m, cây, cái, md, m3, con, kg, bụi...)
    - so_luong: Khối lượng hoặc số lượng kiểm đếm (số thực hoặc số nguyên).
-     + Với bể nước hình trụ bằng ống bi bê tông có ghi "ĐK: ...; cao: ...", hãy tính thể tích V = 3.1416 x (ĐK/2)^2 x chiều cao.
-   - phep_tinh: Ghi lại đầy đủ biểu thức / phép tính kích thước, khối lượng nếu có trên biên bản (Ví dụ: "(1,8 + 3,4) x 0,3 x 0,4" hoặc "1,8 x 0,6 + 3,4 x 0,6" hoặc "2 x 1,35" hoặc "4,3 x 5,1 + 4,5 x 6,0" hoặc "(2,3 + 6 + 1,5 + 0,84) x 0,22 x 0,22" hoặc "3,1416 x (2,7/2)^2 x 1,6"). Nếu không có thì để trống "".
-   - ghi_chu: CHỈ trích xuất nội dung được ghi trong cột "Ghi chú" (thường là cột ngoài cùng bên phải của bảng kiểm đếm).
+     + Nếu biên bản có ghi cả phép tính lẫn kết quả thì ghi đầy đủ cả `so_luong` và `phep_tinh`; chỉ để `so_luong: null` khi biên bản chỉ ghi phép tính mà không ghi kết quả.
+     + Với bể nước hình trụ bằng ống bi bê tông có ghi "ĐK: ...; cao: ...", ghi công thức vào `phep_tinh` dạng `"3,14 x (ĐK/2)^2 x chiều cao"` và giá trị tương ứng vào `so_luong`.
+   - phep_tinh: Ghi lại đầy đủ biểu thức / phép tính kích thước, khối lượng nếu có trên biên bản (Ví dụ: "(1,8 + 3,4) x 0,3 x 0,4" hoặc "1,8 x 0,6 + 3,4 x 0,6" hoặc "2 x 1,35" hoặc "4,3 x 5,1 + 4,5 x 6,0"). Không tự làm tròn sai lệch biểu thức. Nếu không có thì để trống "".
+   - ghi_chu: CHỈ trích xuất nội dung được ghi trong cột "Ghi chú" (thường là cột ngoài cùng bên phải của bảng kiểm đếm) hoặc cảnh báo `[cần kiểm tra: ...]` nếu chữ viết tay bị mờ/gạch sửa.
      + TUYỆT ĐỐI KHÔNG đưa nội dung ở cột "Loại công trình, quy cách" hay cột "Tên tài sản" vào trường ghi_chu này.
-     + Nếu cột "Ghi chú" trên dòng đó của biên bản để trống (không viết chữ gì), thì BẮT BUỘC trả về chuỗi rỗng "".
+     + Nếu cột "Ghi chú" trên dòng đó để trống và chữ viết rõ ràng, BẮT BUỘC trả về chuỗi rỗng "".
 
 Quy tắc phân biệt giữa Quy cách và Ghi chú:
 - Cột "Loại công trình, quy cách": Chứa tên công trình, vật liệu, kết cấu, kích thước, tình trạng cây cối -> Đưa vào ten_tai_san, quy_cach_kich_thuoc, phep_tinh. TUYỆT ĐỐI KHÔNG đưa vào ghi_chu.
-- Cột "Ghi chú": Là cột riêng biệt ở bên phải bảng. CHỈ đọc chữ viết tại cột Ghi chú này. Nếu người lập biên bản không ghi gì vào cột Ghi chú thì ghi_chu BẮT BUỘC là "".
+- Cột "Ghi chú": Là cột riêng biệt ở bên phải bảng. CHỈ đọc chữ viết tại cột Ghi chú này (và bổ sung `[cần kiểm tra: ...]` khi số liệu bị mờ). Nếu không có gì thì ghi_chu BẮT BUỘC là "".
 
-Quy tắc xử lý mục Di dời thiết bị / Thiết bị gắn liền:
+Quy tắc xử lý mục Di dời thiết bị / Thiết bị gắn liền (kể cả tiêu đề "Hỗ trợ di chuyển"):
 - Khi gặp mục hỗ trợ di dời hoặc thiết bị gắn liền có các thiết bị con viết bên dưới với dấu cộng/trừ (+ Bình nóng lạnh, + xí bệt, + vòi sen, + chậu rửa, + gương soi, + đèn sưởi, + quạt hút...):
   + STT: BẮT BUỘC giữ nguyên STT của mục cha (ví dụ: "19"). Các dòng thiết bị con bên dưới để stt="" (hoặc "19.1", "19.2"...). TUYỆT ĐỐI KHÔNG tự ý tăng STT thành 20, 21, 22... cho các thiết bị con này, để tránh làm lệch số thứ tự của các mục chính tiếp theo.
+  + Giữ nguyên công suất điều hòa (ví dụ 12.000 BTU) trong tên hoặc quy cách của từng thiết bị, không suy đoán khi biên bản không ghi.
+
+Quy tắc dòng điều chỉnh công trình:
+- Khi có dòng bắt đầu bằng "Điều chỉnh" nằm ngay dưới một công trình và không có STT riêng:
+  + Nếu dòng điều chỉnh áp dụng cho cùng công trình cha và dùng chung khối lượng (không có khối lượng/phép tính riêng): gộp nội dung điều chỉnh đó vào `quy_cach_kich_thuoc` của công trình cha để hệ thống tự động áp mã điều chỉnh chuẩn xác.
+  + Chỉ tách thành dòng riêng với `stt=""` khi dòng điều chỉnh có đơn vị tính hoặc phép tính/khối lượng riêng khác với công trình cha. Mục chính tiếp theo vẫn giữ đúng STT ghi trên biên bản.
 
 Quy tắc bóc tách phần Đất đai (Bảng "I. Đất đai" hoặc bảng thống kê diện tích đất):
 - Nếu tài liệu có bảng "I. Đất đai" (hoặc mục Đất đai với các cột Số thửa, Số tờ BĐ, Diện tích, Loại đất, Nguồn gốc, Ghi chú...):
@@ -70,7 +78,7 @@ Quy tắc bóc tách phần Đất đai (Bảng "I. Đất đai" hoặc bảng t
     * Dòng 2: ten_tai_san = "Đất trồng cây lâu năm trong cùng thửa đất ở", dvt = "m2", so_luong = diện tích đất CLN (nếu có số riêng)
   + Nếu là các loại đất độc lập khác: CLN ghi "Đất trồng cây lâu năm" (hoặc "Đất trồng cây lâu năm trong cùng thửa đất ở" nếu trong cùng thửa đất ở), HNK ghi "Đất trồng cây hàng năm khác", LUC ghi "Đất trồng lúa"...
   + dvt: "m2".
-  + so_luong: Diện tích đất (lấy số diện tích ghi trên biên bản - ưu tiên số tại cột "Trong mốc" hoặc cột "Tổng"; ví dụ trong ảnh là 130,8).
+  + so_luong: Diện tích đất (lấy đúng số diện tích ghi trên biên bản — ưu tiên cột "Trong mốc" hoặc cột "Tổng").
   + quy_cach_kich_thuoc: Ghi thông tin nguồn gốc sử dụng đất nếu có (ví dụ: "GCNQSD ĐẤT").
   + ghi_chu: BẮT BUỘC ghi rõ số thửa và số tờ bản đồ theo đúng cấu trúc: "Thửa <số thửa>, tờ BĐ <số tờ BĐ>" (Ví dụ: Số thửa 296, Số tờ BĐ 32 -> ghi_chu là "Thửa 296, tờ BĐ 32"). Nếu trên biên bản có ghi chú bổ sung thì viết tiếp vào sau dấu chấm phẩy.
 
@@ -97,7 +105,7 @@ Chỉ trả về duy nhất một khối mã JSON hợp lệ theo đúng cấu t
       "ten_tai_san": "Tên tài sản/cây trồng",
       "quy_cach_kich_thuoc": "Quy cách, đường kính hoặc kết cấu",
       "dvt": "m2/cây/...",
-      "so_luong": null,
+      "so_luong": 0.624,
       "phep_tinh": "(1,8 + 3,4) x 0,3 x 0,4",
       "ghi_chu": ""
     }
@@ -185,7 +193,7 @@ def _parse_qty_and_expr(val: Any) -> Tuple[Optional[float], str]:
 
     # Try evaluating via eval_expr
     calc_val = try_eval_expr(s)
-    has_math = any(op in s for op in ['+', '-', '*', '/', 'x', 'X'])
+    has_math = any(op in s for op in ['+', '-', '*', '/', 'x', 'X', '×', '÷', ':'])
     if calc_val is not None:
         return calc_val, (s if has_math else "")
 
@@ -193,7 +201,7 @@ def _parse_qty_and_expr(val: Any) -> Tuple[Optional[float], str]:
     # leave the row unresolved instead of extracting a misleading first number.
     if has_math:
         return 0.0, s
-    return 0.0, s
+    return 0.0, ""
 
 def clean_parsed_item(it: Dict[str, Any]) -> Dict[str, Any]:
     """
@@ -263,7 +271,6 @@ def parse_markdown_or_tsv_table(text: str) -> List[Dict[str, Any]]:
         return []
 
     is_pipe = sum(1 for ln in table_lines if '|' in ln) >= len(table_lines) / 2
-    delimiter = '|' if is_pipe else '\t'
 
     headers = []
     header_idx = -1
@@ -340,10 +347,10 @@ def parse_markdown_or_tsv_table(text: str) -> List[Dict[str, Any]]:
         if not any(parts):
             continue
 
-        def get_val(key: str, default: str = ""):
+        def get_val(key: str, default: str = "", _parts=parts):
             idx = col_map.get(key)
-            if idx is not None and idx < len(parts):
-                return parts[idx].strip()
+            if idx is not None and idx < len(_parts):
+                return _parts[idx].strip()
             return default
 
         stt = get_val("stt")

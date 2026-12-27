@@ -4,7 +4,7 @@ Calculator utilities for expression evaluation and formatting.
 import math
 import re
 import ast
-from decimal import Decimal, DecimalException, ROUND_HALF_UP
+from decimal import Decimal, DecimalException
 from fractions import Fraction
 from typing import Any, Optional, Tuple, Union
 
@@ -50,13 +50,13 @@ def rounded_vnd(value: Any) -> int:
     """Round a finite monetary amount to whole VND using HALF_UP."""
     return amount_vnd(1, value, 1)
 
-def try_eval_expr(expr_str: str) -> Optional[float]:
-    """Return a numeric result, or None when the expression is invalid."""
+def _normalize_expr_text(expr_str: str) -> Optional[str]:
+    """Normalize a Vietnamese arithmetic expression into a safe Python math string."""
     if expr_str is None:
         return None
     clean = str(expr_str).strip()
     if not clean:
-        return 0.0
+        return ""
     if clean.startswith('='):
         clean = clean[1:].strip()
     # Strip any leading dimension prefix e.g. 'KT:', 'kt:', 'Kích thước:'
@@ -71,10 +71,13 @@ def try_eval_expr(expr_str: str) -> Optional[float]:
     # Replace brackets '[' and ']' or '{' and '}' with standard parentheses '(' and ')'
     clean = clean.replace('[', '(').replace(']', ')').replace('{', '(').replace('}', ')')
     clean = clean.replace('²', '**2').replace('³', '**3').replace('^', '**')
+    clean = clean.replace('×', '*').replace('÷', '/')
+    clean = re.sub(r'(?<=\d|\))\s*:\s*(?=\d|\()', '/', clean)
     clean = re.sub(r'(?<=\d|\))\s*[xX]\s*(?=\d|\()', '*', clean)
     clean = re.sub(r'\s*[xX]\s*', '*', clean)
     # Vietnamese display formatting uses dots for groups and commas for decimals.
-    clean = re.sub(r'(?<![\d.])\d{1,3}(?:\.\d{3})+(?![\d.])', lambda m: m.group(0).replace('.', ''), clean)
+    # Require non-zero leading digit so English 3-decimal floats like 0.125 / 0.250 are never stripped.
+    clean = re.sub(r'(?<![\d.])[1-9]\d{0,2}(?:\.\d{3})+(?![\d.])', lambda m: m.group(0).replace('.', ''), clean)
     # Support percentage like '24%' or '3,5%' -> '(24/100)'
     clean = re.sub(r'(\d+(?:[.,]\d+)?)\s*%', lambda m: '(' + m.group(1).replace(',', '.') + '/100)', clean)
     clean = clean.replace(',', '.')
@@ -82,37 +85,28 @@ def try_eval_expr(expr_str: str) -> Optional[float]:
         return None
     if re.search(r'\*\*\s*(?![0-3]\b)\d+', clean):
         return None
+    return clean
+
+
+def try_eval_expr(expr_str: str) -> Optional[float]:
+    """Return a numeric result, or None when the expression is invalid."""
+    exact = try_eval_expr_fraction(expr_str)
+    if exact is None:
+        return None
     try:
-        value = float(eval(compile(clean, "<expression>", "eval"), {"__builtins__": {}}, {}))
-        if not math.isfinite(value):
-            return None
-        return value
-    except (ArithmeticError, SyntaxError, TypeError, ValueError):
+        value = float(exact)
+        return value if math.isfinite(value) else None
+    except (OverflowError, ValueError):
         return None
 
 
 def try_eval_expr_fraction(expr_str: str) -> Optional[Fraction]:
     """Evaluate the supported arithmetic grammar exactly as a rational number."""
-    if expr_str is None:
+    clean = _normalize_expr_text(expr_str)
+    if clean is None:
         return None
-    clean = str(expr_str).strip()
     if not clean:
         return Fraction(0)
-    if clean.startswith('='):
-        clean = clean[1:].strip()
-    clean = re.sub(r'^(?:KT|kt|Kt|Kích thước|Kich thuoc|KTH|kth)\s*[:=]\s*', '', clean).strip()
-    clean = clean.replace('đ', '').replace('Đ', '')
-    clean = re.sub(r'(?<![\+\-\*\/\^xX\s])\s*\([+-]?\d+(?:[.,]\d+)?%\)\s*$', '', clean)
-    clean = re.sub(r'(?<![\+\-\*\/\^xX\s])\s*\(x\s*\d+.*?\)\s*$', '', clean)
-    clean = clean.replace('[', '(').replace(']', ')').replace('{', '(').replace('}', ')')
-    clean = clean.replace('²', '**2').replace('³', '**3').replace('^', '**')
-    clean = re.sub(r'(?<=\d|\))\s*[xX]\s*(?=\d|\()', '*', clean)
-    clean = re.sub(r'\s*[xX]\s*', '*', clean)
-    clean = re.sub(r'(?<![\d.])\d{1,3}(?:\.\d{3})+(?![\d.])', lambda m: m.group(0).replace('.', ''), clean)
-    clean = re.sub(r'(\d+(?:[.,]\d+)?)\s*%', lambda m: '(' + m.group(1).replace(',', '.') + '/100)', clean)
-    clean = clean.replace(',', '.')
-    if len(clean) > 1000 or not re.fullmatch(r'[\d\.\+\-\*\/\(\)\s]+', clean):
-        return None
     try:
         tree = ast.parse(clean, mode="eval")
 
@@ -178,6 +172,8 @@ def format_excel_formula(expr_str: str) -> Optional[str]:
     clean = re.sub(r'^(?:KT|kt|Kt|Kích thước|Kich thuoc|KTH|kth)\s*[:=]\s*', '', clean).strip()
     clean = clean.replace('[', '(').replace(']', ')').replace('{', '(').replace('}', ')')
     clean = clean.replace('²', '^2').replace('³', '^3')
+    clean = clean.replace('×', '*').replace('÷', '/')
+    clean = re.sub(r'(?<=\d|\))\s*:\s*(?=\d|\()', '/', clean)
     clean = re.sub(r'(?<=\d|\))\s*[xX*]\s*(?=\d|\()', '*', clean)
     clean = re.sub(r'\s*[xX]\s*', '*', clean)
 
@@ -185,7 +181,8 @@ def format_excel_formula(expr_str: str) -> Optional[str]:
     clean = re.sub(r'(?<![a-zA-Z])([+-]?\d+(?:[\.,]\d+)?)[eE]([+-]?\d+)', lambda m: format(Decimal(m.group(0).replace(',', '.')), 'f'), clean)
 
     # 2. Strip Vietnamese thousand-separator dots: e.g. 610.000 -> 610000, 5.700.000 -> 5700000
-    clean = re.sub(r'(?<![\d.])\d{1,3}(?:\.\d{3})+(?![\d.])', lambda m: m.group(0).replace('.', ''), clean)
+    # Require non-zero leading digit so 0.125 / 0.500 are preserved as decimals.
+    clean = re.sub(r'(?<![\d.])[1-9]\d{0,2}(?:\.\d{3})+(?![\d.])', lambda m: m.group(0).replace('.', ''), clean)
 
     # 3. Convert decimal comma to dot: e.g. 1,1 -> 1.1, 144,27 -> 144.27
     clean = clean.replace(',', '.')
@@ -339,7 +336,7 @@ def eval_expr(expr_str: str) -> Tuple[float, str]:
     """
     if not expr_str:
         return 0.0, ""
-    
+
     clean = str(expr_str).strip()
     val = try_eval_expr(clean)
     return (val if val is not None else 0.0), clean
@@ -359,7 +356,8 @@ def format_quantity(qty: Union[int, float]) -> str:
     if qty is None or qty == "":
         return ""
     try:
-        val = Decimal(str(qty))
+        # Arithmetic on binary floats can leave insignificant trailing digits.
+        val = Decimal(format(qty, ".15g") if isinstance(qty, float) else str(qty))
         if not val.is_finite():
             return str(qty)
         if val == 0:
@@ -391,8 +389,13 @@ def format_coefficient(hs: Union[int, float, None]) -> str:
         return str(hs)
 
 def format_expression_number(value: Any) -> str:
-    """Format a numeric literal for a comma-decimal expression without losing precision."""
-    number = Decimal(str(value))
+    """Format a numeric literal for a comma-decimal expression without binary float noise."""
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            raise ValueError("Biểu thức chỉ nhận số hữu hạn")
+        number = Decimal(str(round(value, 10)))
+    else:
+        number = Decimal(str(value))
     if not number.is_finite():
         raise ValueError("Biểu thức chỉ nhận số hữu hạn")
     text = format(number, "f")
@@ -454,7 +457,14 @@ def num_to_words_vn(n: Union[int, float, str]) -> str:
         if chunk > 0:
             show_zero = (idx < len(chunks) - 1)
             chunk_str = read_triplet(chunk, show_zero_hundred=show_zero and chunk < 100)
-            scale_str = scales[idx]
+            if idx < len(scales):
+                scale_str = scales[idx]
+            else:
+                extra_ty = (idx - 3) // 3
+                rem_idx = (idx - 3) % 3
+                base_unit = ["", "nghìn", "triệu"][rem_idx]
+                ty_chain = " ".join(["tỷ"] * (extra_ty + 1))
+                scale_str = f"{base_unit} {ty_chain}".strip()
             parts.append(f"{chunk_str} {scale_str}".strip())
 
     res = " ".join(reversed(parts)).strip()
@@ -539,7 +549,8 @@ def resolve_adjustment_price_info(adj_name: str, adj_price: float, parent_price:
         # Explicit percentage
         m_pct = re.search(r'([0-9]+(?:[.,][0-9]+)?)\s*%', norm_name)
         if m_pct or has_pct_keyword:
-            pct_val = float(m_pct.group(1).replace(',', '.')) if m_pct else pct_calc
+            parsed_pct = float(m_pct.group(1).replace(',', '.')) if m_pct else None
+            pct_val = parsed_pct if (parsed_pct is not None and abs(parsed_pct - pct_calc) < 0.5) else pct_calc
             pct_int = int(pct_val) if pct_val.is_integer() else pct_val
             tag = f"({sign_str}{pct_int:g}%)"
             res["tag"] = tag

@@ -31,6 +31,7 @@ env/
 /audit/
 /scratch/
 /test_outputs/
+/luu-tru/
 /build/
 /dist/
 /installer_output/

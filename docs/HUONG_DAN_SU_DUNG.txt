@@ -1,0 +1,35 @@
+======================================================================
+  ỨNG DỤNG ÁP GIÁ BỒI THƯỜNG GPMB TỈNH HÀ TĨNH (ĐƠN GIÁ 2026 & QĐ 46 CÂY TRỒNG)
+======================================================================
+
+1. CÁCH CHẠY ỨNG DỤNG:
+   - Nháy đúp vào file 'Ap_Gia_2026_HaTinh.exe' để mở phần mềm.
+   - Hoặc nháy đúp file 'Chay_Ung_Dung.bat' nếu máy đã cài Python.
+
+2. CÁC TÍNH NĂNG CHÍNH:
+   - Giao diện khởi động gọn gàng: hiển thị nút 'Dự án mới' (Ctrl+N), 'Mở file dự án' (Ctrl+O) và danh sách hồ sơ gần đây.
+   - Bóc tách & tự động áp giá Biên bản kiểm đếm viết tay qua Gemini API (hỗ trợ PDF nhiều trang, xoay vòng nhiều API Key) hoặc dán từ Gemini Web.
+   - Tự động nhận diện công thức kích thước (cả dấu x và ×), tính khối lượng và khớp đơn giá chuẩn 2026 (QĐ 99/2026 + PL02 QĐ 46/2025).
+   - Tìm kiếm nhanh mục chính, bật/tắt điều chỉnh đơn giá trực tiếp trên bảng Inspector, hỗ trợ 2 chế độ: Tách dòng điều chỉnh và Gộp ĐC cùng khối lượng.
+   - Quản lý tài sản ngoài mốc (II.b, III.b...), hệ số khu vực, hệ số Điều 1 QĐ 99/2026, và các hạng mục Hỗ trợ di dời độc lập.
+   - Xem PDF biên bản kiểm đếm song song ngay trong cửa sổ làm việc.
+   - Xuất biên bản từng hộ và bảng tổng hợp nhiều hộ sang Excel (.xlsx) với công thức sống và cấu hình sẵn khổ giấy in A4.
+
+3. CÁC PHÍM TẮT THƯỜNG DÙNG:
+   - Ctrl + S / Ctrl + Shift + S : Lưu hồ sơ / Lưu thành file mới.
+   - Ctrl + N / Ctrl + O         : Tạo dự án mới / Mở hồ sơ.
+   - Ctrl + W                    : Quay về Trang chủ.
+   - Ctrl + K                    : Tìm nhanh trong danh mục đơn giá.
+   - Ctrl + Z / Ctrl + Y         : Hoàn tác / Làm lại (hoặc Ctrl + Shift + Z).
+   - Ctrl + C / Ctrl + V         : Sao chép / Dán dòng hạng mục.
+   - Delete                      : Xóa dòng đang chọn.
+   - Alt + ↑ / Alt + ↓           : Di chuyển dòng lên / xuống.
+   - F4                          : Ẩn / hiện bảng Tra cứu & Điều chỉnh bên phải.
+   - F1                          : Mở Hướng dẫn sử dụng.
+   - Esc                         : Đóng hộp thoại / hủy thao tác hiện tại.
+
+4. LƯU HỒ SƠ VÀ SAO LƯU:
+   - Hồ sơ chính lưu dưới định dạng .gpmb (nén Gzip, hỗ trợ mở ngược .apgia và .json cũ).
+   - Khi đã lưu hồ sơ vào đĩa, mọi chỉnh sửa được tự động lưu an toàn sau 0,6 giây.
+   - Bản sao lưu cuốn chiếu được tạo định kỳ mỗi 15 phút trong thư mục 'backups' cạnh file hồ sơ (giữ tối đa 10 bản gần nhất cho mỗi dự án).
+   - Cấu hình và nhật ký lỗi nằm tại: %LOCALAPPDATA%\ApGia

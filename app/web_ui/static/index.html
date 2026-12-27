@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Áp Giá Bồi Thường GPMB — Đơn giá 2026 Hà Tĩnh</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <!-- ==================== 1. START SCREEN (OFFICE-STYLE FULL-SCREEN HOME) ==================== -->
+  <section id="view-start">
+    <aside class="home-rail">
+      <div>
+        <div class="home-brand">
+          <div class="home-brand-icon">
+            <svg class="ico" style="width:19px;height:19px" viewBox="0 0 24 24"><path d="M3 21h18M4 18h16M6 18V9m4 9V9m4 9V9m4 9V9M2 9l10-6 10 6"/></svg>
+          </div>
+          <div>
+            <div class="home-brand-title">Áp Giá GPMB</div>
+            <div class="home-brand-sub">Tỉnh Hà Tĩnh • 2026</div>
+          </div>
+        </div>
+        <nav class="home-nav">
+          <button class="home-nav-btn active" type="button">
+            <svg class="ico" viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+            Trang chủ
+          </button>
+          <button class="home-nav-btn" type="button" onclick="openNewProjectModal()">
+            <svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+            Tạo dự án mới
+          </button>
+          <button class="home-nav-btn" type="button" onclick="openProjectDialog()">
+            <svg class="ico" viewBox="0 0 24 24"><path d="M3 7v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-6l-2-2H5a2 2 0 0 0-2 2z"/></svg>
+            Mở hồ sơ (.gpmb)
+          </button>
+          <div class="home-nav-sep"></div>
+          <button class="home-nav-btn" type="button" onclick="openSettingsModal()">
+            <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            Cài đặt &amp; API Key
+          </button>
+          <button class="home-nav-btn" type="button" onclick="openUserGuide()">
+            <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            Hướng dẫn sử dụng
+          </button>
+        </nav>
+      </div>
+      <div class="home-rail-foot">
+        <div><strong>Bộ đơn giá hiện hành</strong></div>
+        <div>• Nhà &amp; VKT: QĐ 99/2026/QĐ-UBND (08/12/2026)</div>
+        <div>• Cây cối, hoa màu: QĐ 46/2025/QĐ-UBND</div>
+      </div>
+    </aside>
+
+    <main class="home-main">
+      <div class="home-header">
+        <div>
+          <h1>Hệ Thống Áp Giá Bồi Thường GPMB — Hà Tĩnh</h1>
+          <p>Áp giá bồi thường đất đai, nhà cửa, vật kiến trúc &amp; cây cối — hỗ trợ Quét BBKĐ bằng AI và xuất Excel chuẩn mẫu.</p>
+        </div>
+        <div class="home-pills">
+          <span class="home-pill">652 mã đơn giá 2026</span>
+          <button id="home-api-pill" class="home-pill clickable warn" type="button" onclick="openSettingsModal()" title="Bấm để cấu hình Gemini API Key trên máy này">
+            Gemini API: Chưa cấu hình
+          </button>
+        </div>
+      </div>
+
+      <div class="home-actions-grid">
+        <button class="home-action-card primary-card" type="button" onclick="openNewProjectModal()">
+          <div class="home-action-icon">
+            <svg class="ico" style="width:20px;height:20px" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+          </div>
+          <div>
+            <div class="home-action-title">Tạo dự án mới</div>
+            <div class="home-action-desc">Khởi tạo hồ sơ dự án mới và chế độ áp giá mặc định (hệ số khu vực K = 1,1).</div>
+          </div>
+        </button>
+        <button class="home-action-card" type="button" onclick="openProjectDialog()">
+          <div class="home-action-icon">
+            <svg class="ico" style="width:20px;height:20px" viewBox="0 0 24 24"><path d="M3 7v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-6l-2-2H5a2 2 0 0 0-2 2z"/></svg>
+          </div>
+          <div>
+            <div class="home-action-title">Mở hồ sơ dự án (.gpmb)</div>
+            <div class="home-action-desc">Tiếp tục làm việc với tệp hồ sơ áp giá đã lưu trên máy tính.</div>
+          </div>
+        </button>
+      </div>
+
+      <section class="home-recent-section">
+        <div class="home-recent-head">
+          <h2 id="home-recent-title">Hồ sơ gần đây</h2>
+          <div class="search-wrap" style="width:300px">
+            <svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+            <input id="home-recent-search" class="input" type="search" placeholder="Tìm nhanh hồ sơ gần đây..." oninput="renderRecentFiles((APP_STATE && APP_STATE.recent_files) || [])">
+          </div>
+        </div>
+        <div class="home-recent-body">
+          <table class="recent-table">
+            <thead>
+              <tr>
+                <th style="width:28%">Tên hồ sơ</th>
+                <th>Đường dẫn tệp</th>
+                <th style="width:145px">Cập nhật</th>
+                <th style="width:90px;text-align:right">Dung lượng</th>
+                <th style="width:90px;text-align:center">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="recent-list"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </section>
+
+  <!-- ==================== 2. WORKSPACE (100% FLUENT M3) ==================== -->
+  <section id="view-workspace" class="hidden">
+    <!-- Top Single-Row Command Bar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="btn btn-ghost btn-sm" onclick="closeProject()" title="Quay lại Trang chủ (Ctrl+W)">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M19 12H5m7-7-7 7 7 7"/></svg>
+          Trang chủ
+        </button>
+        <button id="btn-toggle-left" class="btn btn-ghost btn-sm" onclick="toggleLeftPane()" title="Ẩn / hiện danh sách Các hộ để mở rộng bảng tính">
+          <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg>
+          Các hộ
+        </button>
+        <span class="topbar-divider"></span>
+        <svg class="ico" style="color:var(--primary)" viewBox="0 0 24 24"><path d="M3 21h18M4 18h16M6 18V9m4 9V9m4 9V9m4 9V9M2 9l10-6 10 6"/></svg>
+        <span class="app-title truncate">ÁP GIÁ BỒI THƯỜNG GPMB — HÀ TĨNH</span>
+        <span id="file-badge" class="status-badge">Chưa lưu</span>
+      </div>
+
+      <div class="topbar-right">
+        <!-- Segmented Pricing Mode Toggle -->
+        <div class="segmented" role="group" aria-label="Chế độ áp giá">
+          <button id="btn-mode-2" onclick="setPricingMode(2)" title="Mặc định: Giữ nguyên mục chính, tính từng dòng điều chỉnh riêng">Chế độ 1: Tách dòng</button>
+          <button id="btn-mode-1" onclick="setPricingMode(1)" title="Gộp điều chỉnh cùng khối lượng vào mục chính">Chế độ 2: Gộp ĐC</button>
+        </div>
+
+        <button class="btn btn-secondary btn-sm" onclick="openNewProjectModal()" title="Dự án mới (Ctrl+N)">
+          <svg class="ico" style="color:var(--primary)" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M12 18v-6M9 15h6"/></svg>
+          Mới
+        </button>
+        <button class="btn btn-secondary btn-sm" onclick="openProjectDialog()" title="Mở dự án (Ctrl+O)">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M3 7v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-6l-2-2H5a2 2 0 0 0-2 2z"/></svg>
+          Mở
+        </button>
+        <button class="btn btn-primary btn-sm" onclick="saveProject(false)" title="Lưu hồ sơ (Ctrl+S)">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>
+          Lưu
+        </button>
+        <button class="btn btn-secondary btn-sm" onclick="saveProject(true)" title="Lưu thành file mới (Ctrl+Shift+S)">Lưu thành</button>
+        <button class="btn btn-ghost btn-sm" onclick="openSettingsModal()" title="Cài đặt dự án &amp; Gemini API">
+          <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          Cài đặt
+        </button>
+        <button class="btn btn-ghost btn-sm" onclick="openUserGuide()" title="Hướng dẫn sử dụng (F1)">?</button>
+        <button id="btn-toggle-right" class="btn btn-tonal-primary btn-sm" onclick="toggleRightPane()" title="Ẩn / hiện Kho đơn giá (F4)">
+          <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M15 3v18"/></svg>
+          Kho giá
+        </button>
+      </div>
+    </header>
+
+    <!-- 3-Pane Body -->
+    <div id="workspace-grid" class="workspace-grid">
+      <!-- LEFT PANE: Households -->
+      <aside class="left-pane">
+        <div class="pane-header">
+          <div class="pane-title">
+            <svg class="ico" style="color:var(--primary)" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            <span id="hh-count-title">Các hộ (1)</span>
+          </div>
+          <button class="btn btn-tonal-primary btn-sm" onclick="addHousehold()">
+            <svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+            Thêm hộ
+          </button>
+        </div>
+
+        <div id="hh-list" class="hh-list"></div>
+
+        <div class="left-bottom">
+          <div class="summary-card">
+            <div class="summary-card-title">Tóm tắt hộ đang chọn</div>
+            <div id="hh-summary-counts" class="summary-card-sub">0 mục chính • 0 điều chỉnh</div>
+            <div class="summary-card-row">
+              <span style="color:var(--on-surface-variant)">Giá trị hộ:</span>
+              <strong id="hh-summary-val" class="tabular">0 đ</strong>
+            </div>
+          </div>
+
+          <div class="grand-total-box">
+            <span class="grand-total-label">Tổng cộng toàn dự án</span>
+            <span id="proj-grand-total" class="grand-total-value tabular">0 đ</span>
+          </div>
+
+          <button class="btn btn-success" style="width:100%;height:36px" onclick="exportProjectExcel()">
+            <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></svg>
+            Xuất Toàn Dự Án
+          </button>
+        </div>
+      </aside>
+
+      <!-- CENTER PANE -->
+      <main class="center-pane">
+        <div class="center-content">
+          <!-- Collapsible Household Metadata Card -->
+          <section class="meta-card">
+            <div class="meta-header">
+              <span id="meta-summary-line">Thông tin hộ: <strong>Hộ dân số 1</strong> — Tỉnh Hà Tĩnh</span>
+              <button class="meta-toggle-btn" onclick="toggleMetaCard()">
+                <span id="meta-toggle-text">Thu gọn ▲</span>
+              </button>
+            </div>
+            <div id="meta-body" class="meta-body">
+              <div class="meta-row">
+                <div class="field-inline">
+                  <label>Chủ hộ:</label>
+                  <input id="inp-owner" class="input input-bold" type="text" placeholder="Họ tên chủ hộ..." onchange="saveHouseholdMeta()">
+                </div>
+                <div class="field-inline">
+                  <label>CCCD:</label>
+                  <input id="inp-cccd" class="input tabular" type="text" placeholder="Số CCCD..." onchange="saveHouseholdMeta()">
+                </div>
+                <div class="field-inline">
+                  <label>Ngày cấp:</label>
+                  <input id="inp-cccd-date" class="input tabular" type="text" placeholder="dd/mm/yyyy" onchange="saveHouseholdMeta()">
+                </div>
+              </div>
+              <div class="meta-row row-2">
+                <div class="field-inline">
+                  <label>Địa chỉ:</label>
+                  <input id="inp-address" class="input" type="text" placeholder="Địa chỉ, thửa đất..." onchange="saveHouseholdMeta()">
+                </div>
+                <div class="field-inline">
+                  <label>SĐT:</label>
+                  <input id="inp-phone" class="input tabular" type="tel" placeholder="Số điện thoại..." onchange="saveHouseholdMeta()">
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Action Command Toolbar -->
+          <section class="action-toolbar">
+            <div class="action-group">
+              <button class="btn btn-primary" onclick="focusCatalogSearch()" title="Thêm mục chính từ Kho đơn giá (Ctrl+K)">
+                <svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+                Mục chính
+              </button>
+              <button class="btn btn-secondary" onclick="switchRightTab('adjust')" title="Mở bảng Điều chỉnh cho dòng đang chọn">
+                <svg class="ico" style="color:var(--primary)" viewBox="0 0 24 24"><path d="M4 21v-7m0-4V3m8 18v-9m0-4V3m8 18v-5m0-4V3M1 14h6m2-6h6m2 8h6"/></svg>
+                Điều chỉnh
+              </button>
+              <button class="btn btn-secondary" onclick="addBlankRow()" title="Thêm dòng trống tự nhập ngoài danh mục">
+                <svg class="ico" viewBox="0 0 24 24"><path d="M3 6h18M3 12h12M3 18h12M19 15v6M16 18h6"/></svg>
+                Dòng trống
+              </button>
+              <button class="btn btn-tonal-warning" onclick="openNgoaiMocModal()">
+                <svg class="ico" viewBox="0 0 24 24"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><circle cx="7" cy="7" r="1.5"/></svg>
+                Ngoài mốc
+              </button>
+              <button class="btn btn-tonal-tertiary" onclick="openScanModal()" title="Quét Biên bản kiểm đếm bằng AI">
+                <svg class="ico" viewBox="0 0 24 24"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+                Quét AI
+              </button>
+            </div>
+            <div class="action-group">
+              <button class="btn btn-ghost btn-sm" id="btn-undo" onclick="doUndo()" title="Hoàn tác (Ctrl+Z)">
+                <svg class="ico" viewBox="0 0 24 24"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+              </button>
+              <button class="btn btn-ghost btn-sm" id="btn-redo" onclick="doRedo()" title="Làm lại (Ctrl+Y)">
+                <svg class="ico" viewBox="0 0 24 24"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3L21 13"/></svg>
+              </button>
+              <button class="btn btn-ghost" onclick="openPreviewModal()">
+                <svg class="ico" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                Xem trước
+              </button>
+              <button class="btn btn-tonal-success" onclick="exportSingleExcel()">
+                <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></svg>
+                Xuất Excel
+              </button>
+            </div>
+          </section>
+
+          <!-- Formula Bar -->
+          <section class="formula-bar">
+            <span class="fx-label">fx :</span>
+            <input id="fx-input" class="fx-input" type="text" placeholder="Nhấp vào ô Khối lượng / Đơn giá / Hệ số để xem &amp; sửa phép tính (Enter để áp dụng)..." onkeydown="onFxKeyDown(event)">
+            <button id="btn-price-lock" class="btn btn-secondary btn-sm" onclick="togglePriceOverride()" title="Đơn giá chuẩn đang khóa. Bấm để mở khóa sửa tay.">
+              🔒 Đơn giá chuẩn
+            </button>
+            <select id="fx-art1-select" class="input" style="width:158px;height:28px;font-size:12px" onchange="applyMainArticle1Factor(this.value)" title="Áp nhanh hệ số/tỷ lệ đơn giá theo Điều 1 QĐ 99/2026 (nhân trực tiếp vào Đơn giá, giữ nguyên Hệ số khu vực K)">
+              <option value="">Hệ số Điều 1…</option>
+              <option value="1.0">100% — Đơn giá gốc</option>
+              <option value="0.7">70% — Tum chờ cầu thang (K10)</option>
+              <option value="0.65">65% — Nhà gỗ 2 tường thu hồi (K11d)</option>
+              <option value="0.87">87% — Thân nhà móng băng/bè/cọc (K6c)</option>
+              <option value="1.03">×1,03 — Móng sâu 2–2,5m (Khung ≥3T)</option>
+              <option value="1.04">×1,04 — Móng sâu (Đá 1,5–2m / Khung 2T 2–2,5m / ≥3T &gt;2,5m)</option>
+              <option value="1.05">×1,05 — Móng sâu (Khung 1T 2–2,5m / 2T &gt;2,5m)</option>
+              <option value="1.06">×1,06 — Móng sâu (Đá &gt;2m / Khung 1T &gt;2,5m)</option>
+              <option value="1.07">×1,07 — Móng sâu 1,5–2m (BTCT+đá CL / Nhà CN)</option>
+              <option value="1.1">×1,10 — Móng sâu &gt;2m (BTCT+đá CL / Nhà CN)</option>
+            </select>
+            <button class="btn btn-secondary btn-sm" onclick="moveSelectedRow('up')" title="Chuyển lên (Alt+↑)">
+              <svg class="ico" viewBox="0 0 24 24"><path d="M12 19V5m-7 7 7-7 7 7"/></svg>
+              Lên
+            </button>
+            <button class="btn btn-secondary btn-sm" onclick="moveSelectedRow('down')" title="Chuyển xuống (Alt+↓)">
+              <svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14m7-7-7 7-7-7"/></svg>
+              Xuống
+            </button>
+          </section>
+
+          <!-- Live Validation Bar -->
+          <div id="validation-bar" class="validation-bar hidden">
+            <span id="validation-text"></span>
+            <button class="btn btn-secondary btn-sm" onclick="jumpToFirstIssue()">Đi tới dòng lỗi</button>
+          </div>
+
+          <!-- Spreadsheet Table -->
+          <div class="table-wrap">
+            <table class="grid-table">
+              <thead>
+                <tr>
+                  <th class="c-center" style="width:40px">TT</th>
+                  <th style="min-width:220px">Nội dung tài sản / công trình</th>
+                  <th class="c-center" style="width:52px">ĐVT</th>
+                  <th class="c-right" style="width:74px">Khối lượng</th>
+                  <th class="c-right" style="width:94px">Đơn giá (đ)</th>
+                  <th class="c-right" style="width:50px">Hệ số</th>
+                  <th class="c-right" style="width:106px">Thành tiền (đ)</th>
+                  <th class="c-center" style="width:34px">Xóa</th>
+                </tr>
+              </thead>
+              <tbody id="table-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Sticky Bottom Footer -->
+        <footer class="center-footer">
+          <div id="footer-save-wrap" class="save-status">
+            <svg class="ico" viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="M22 4 12 14.01l-3-3"/></svg>
+            <span id="footer-save-status" class="tabular">Sẵn sàng</span>
+          </div>
+          <div class="footer-total-wrap">
+            <div class="footer-total-row">
+              <span class="footer-total-label">Giá trị bồi thường hộ:</span>
+              <span id="footer-hh-total" class="footer-total-val tabular">0 đ</span>
+            </div>
+            <span id="footer-hh-words" class="footer-words">Bằng chữ: Không đồng chẵn.</span>
+          </div>
+        </footer>
+      </main>
+
+      <!-- RIGHT PANE: Catalog, Live Adjustments & Side-by-Side PDF -->
+      <aside id="right-pane" class="right-pane">
+        <div id="right-resizer" class="pane-resizer" title="Kéo để thay đổi độ rộng bảng / PDF"></div>
+        <div class="segmented right-tabs" role="tablist">
+          <button id="tab-adjust" onclick="switchRightTab('adjust')">Điều chỉnh</button>
+          <button id="tab-catalog" class="active" onclick="switchRightTab('catalog')">Kho đơn giá</button>
+          <button id="tab-pdf" onclick="switchRightTab('pdf')">Soi PDF</button>
+        </div>
+
+        <!-- Catalog Panel -->
+        <div id="panel-catalog" class="right-panel-body">
+          <div class="search-wrap">
+            <svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+            <input id="cat-search" class="input" type="search" placeholder="Tìm mã PL* hoặc tên (VD: PL2.3.1, buoi...)" oninput="debouncedCatalogSearch()">
+          </div>
+          <select id="cat-pl-filter" class="input" onchange="refreshCatalog()">
+            <option value="all">Tất cả phụ lục</option>
+            <option value="pl1">PL I — Nhà ở dân dụng</option>
+            <option value="pl2">PL II — SXKD &amp; Chuồng trại</option>
+            <option value="pl3">PL III — Phụ trợ &amp; VKT</option>
+            <option value="pl4">PL IV — Cấu kiện hoàn thiện</option>
+            <option value="pl5">PL V — Mồ mả &amp; Di dời</option>
+            <option value="pl02">PL02 — Cây cối &amp; Thủy sản</option>
+          </select>
+          <div id="catalog-list" class="catalog-list"></div>
+          <div class="right-bottom-bar">
+            <label style="font-size:12px;font-weight:600;color:var(--on-surface-variant)">KL:</label>
+            <input id="cat-qty" class="input tabular" style="width:68px;text-align:right" type="text" value="1">
+            <button class="btn btn-primary" style="flex:1" onclick="addSelectedCatalogItem()">
+              <svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+              Thêm vào bảng
+            </button>
+          </div>
+        </div>
+
+        <!-- Live Adjustments Panel -->
+        <div id="panel-adjust" class="right-panel-body hidden">
+          <div id="adj-summary" class="adj-summary-card">
+            <div style="font-size:12px;font-weight:700;color:var(--primary)">Chưa chọn hạng mục</div>
+            <div style="font-size:12px;color:var(--on-surface-variant)">Nhấp vào một dòng trên bảng để bật/tắt điều chỉnh hoặc chọn quy cách cây cối.</div>
+          </div>
+          <div class="search-wrap">
+            <svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+            <input id="adj-filter" class="input" type="search" placeholder="Lọc nhanh điều chỉnh..." oninput="filterAdjList()">
+          </div>
+          <div id="adj-list" class="catalog-list"></div>
+        </div>
+
+        <!-- Workspace Side-by-Side PDF Panel -->
+        <div id="panel-pdf" class="right-panel-body hidden">
+          <div class="ws-pdf-toolbar">
+            <button class="btn btn-secondary btn-sm" onclick="pickWorkspacePdf()" title="Gắn hoặc đổi file PDF/ảnh BBKĐ cho hộ này">Chọn PDF</button>
+            <div style="display:flex;align-items:center;gap:2px">
+              <button class="btn btn-ghost btn-sm" onclick="stepWsPdfPage(-1)" title="Trang trước">◀</button>
+              <span id="ws-pdf-page-ind" class="tabular" style="font-size:12px;font-weight:600;min-width:56px;text-align:center">- / -</span>
+              <button class="btn btn-ghost btn-sm" onclick="stepWsPdfPage(1)" title="Trang sau">▶</button>
+            </div>
+            <div style="display:flex;align-items:center;gap:2px;margin-left:auto">
+              <button class="btn btn-ghost btn-sm" onclick="adjustWsPdfZoom(-0.2)" title="Thu nhỏ">−</button>
+              <span id="ws-pdf-zoom-ind" class="tabular" style="font-size:11.5px;min-width:38px;text-align:center">100%</span>
+              <button class="btn btn-ghost btn-sm" onclick="adjustWsPdfZoom(0.2)" title="Phóng to">+</button>
+            </div>
+          </div>
+          <div id="ws-pdf-filename" class="truncate" style="font-size:11.5px;color:var(--on-surface-variant);padding:0 2px"></div>
+          <div id="ws-pdf-viewport" class="scan-pdf-viewport" style="flex:1;min-height:0">
+            <div id="ws-pdf-empty" class="scan-pdf-empty">
+              Hộ này chưa có file PDF biên bản kiểm đếm.<br>
+              Khi bạn <b>Quét BBKĐ (API)</b> rồi bấm <b>Áp dụng vào bảng tính</b>, file PDF sẽ tự gắn sẵn tại đây — hoặc bấm <b>Chọn PDF</b> ở trên.
+            </div>
+            <div id="ws-pdf-stage" class="scan-pdf-stage hidden">
+              <img id="ws-pdf-img" alt="Trang biên bản kiểm đếm">
+              <div id="ws-pdf-highlight" class="scan-pdf-highlight hidden"></div>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ==================== MODAL: NEW PROJECT ==================== -->
+  <div id="modal-new-proj" class="modal-backdrop hidden">
+    <div class="modal" style="max-width:480px">
+      <div class="modal-header">
+        <h3>Tạo dự án bồi thường mới</h3>
+        <button class="btn-danger-ghost" onclick="closeModal('modal-new-proj')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label>Tên dự án</label>
+          <input id="np-name" class="input" type="text" value="Dự án Bồi thường, hỗ trợ &amp; TĐC tại tỉnh Hà Tĩnh" onkeydown="if(event.key==='Enter')submitNewProject()">
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Hệ số khu vực (Điều 3 QĐ 99/2026)</label>
+            <select id="np-heso" class="input">
+              <option value="1.1" selected>K = 1,10 — Thành Sen, Trần Phú, Hà Huy Tập, Thạch Lạc, Đồng Tiến, Thạch Khê, Cẩm Bình</option>
+              <option value="1.15">K = 1,15 — Sông Trí, Hải Ninh, Hoành Sơn, Vũng Áng, Kỳ Hoa</option>
+              <option value="1.05">K = 1,05 — Các thôn vùng sâu (Sơn Kim, Vũ Quang, Phúc Trạch, Hương Khê…)</option>
+              <option value="1.0">K = 1,00 — Các khu vực còn lại</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Chế độ áp giá mặc định</label>
+            <select id="np-mode" class="input">
+              <option value="2">Chế độ 1: Tách dòng điều chỉnh (Mặc định)</option>
+              <option value="1">Chế độ 2: Gộp ĐC vào mục chính</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeModal('modal-new-proj')">Hủy</button>
+        <button class="btn btn-primary" onclick="submitNewProject()">Khởi tạo dự án</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: SETTINGS ==================== -->
+  <div id="modal-settings" class="modal-backdrop hidden">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Cài đặt dự án, Căn cứ pháp lý &amp; Gemini AI</h3>
+        <button class="btn-danger-ghost" onclick="closeModal('modal-settings')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label>Tên dự án</label>
+          <input id="st-name" class="input" type="text">
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Hệ số khu vực dự án (K)</label>
+            <input id="st-heso" class="input tabular" type="text">
+          </div>
+          <div class="form-group">
+            <label>Chế độ áp giá</label>
+            <select id="st-mode" class="input">
+              <option value="2">Chế độ 1: Tách dòng điều chỉnh (Mặc định)</option>
+              <option value="1">Chế độ 2: Gộp ĐC vào mục chính</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Cơ quan cấp trên</label>
+            <input id="st-cq" class="input" type="text">
+          </div>
+          <div class="form-group">
+            <label>Đơn vị lập</label>
+            <input id="st-dv" class="input" type="text">
+          </div>
+          <div class="form-group">
+            <label>Mẫu số BBKĐ</label>
+            <input id="st-bbkd" class="input" type="text">
+          </div>
+          <div class="form-group">
+            <label>Mẫu số BBAG</label>
+            <input id="st-bbag" class="input" type="text">
+          </div>
+          <div class="form-group">
+            <label>Lãnh đạo phòng</label>
+            <input id="st-ldp" class="input" type="text">
+          </div>
+          <div class="form-group">
+            <label>Giám đốc</label>
+            <input id="st-gd" class="input" type="text">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Căn cứ pháp lý (mỗi dòng 1 căn cứ)</label>
+          <textarea id="st-cancu" class="input" rows="3"></textarea>
+        </div>
+        <div class="form-group">
+          <label>Thành viên Hội đồng bồi thường (mỗi dòng 1 thành viên)</label>
+          <textarea id="st-members" class="input" rows="3" placeholder="VD: Ông Nguyễn Văn A — Chủ tịch Hội đồng"></textarea>
+        </div>
+        <hr style="border:none;border-top:1px solid var(--outline-variant);margin:4px 0">
+        <div class="form-group">
+          <label>Danh sách Gemini API Key (Chỉ lưu riêng trên máy tính này — tự xoay vòng khi hết quota)</label>
+          <div style="font-size:11.5px;color:var(--on-surface-variant);margin-bottom:4px">
+            🔒 Key chỉ lưu cục bộ trong <code>AppData</code> của máy này, <b>không</b> lưu kèm trong file dự án hay bộ cài khi gửi sang máy khác.
+          </div>
+          <div id="st-keys-list" style="display:flex;flex-direction:column;gap:5px;margin-bottom:6px"></div>
+          <div style="display:flex;gap:6px;align-items:center">
+            <input id="st-new-key-label" class="input" style="width:150px" type="text" placeholder="Tên gợi nhớ (VD: Key 1)">
+            <input id="st-new-key-val" class="input mono" style="flex:1" type="password" placeholder="Dán Gemini API Key (AIza...)...">
+            <button class="btn btn-tonal-primary" type="button" onclick="addGeminiApiKey()">+ Thêm Key</button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Model Gemini</label>
+          <select id="st-gem-model" class="input">
+            <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Mặc định — Nhanh &amp; Ổn định)</option>
+            <option value="gemini-3-flash-preview">gemini-3-flash-preview (Cân bằng)</option>
+            <option value="gemini-3.1-flash-lite-preview">gemini-3.1-flash-lite-preview (Preview)</option>
+            <option value="gemini-3.1-pro-preview">gemini-3.1-pro-preview (Chính xác cao)</option>
+          </select>
+        </div>
+        <div class="form-group" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--outline-variant)">
+          <label>Cập nhật phần mềm (<span id="st-app-version">v1.0.0</span>)</label>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+            <label style="display:flex;align-items:center;gap:6px;font-weight:400;cursor:pointer;margin:0">
+              <input id="st-auto-update" type="checkbox" checked onchange="toggleAutoCheckUpdates(this.checked)">
+              <span>Tự động kiểm tra &amp; tải ngầm bản mới khi có mạng</span>
+            </label>
+            <button class="btn btn-secondary btn-sm" type="button" onclick="checkForUpdatesManual()">🔄 Kiểm tra cập nhật ngay</button>
+          </div>
+          <div id="st-update-status" style="font-size:12px;color:var(--on-surface-variant);margin-top:6px"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeModal('modal-settings')">Đóng</button>
+        <button class="btn btn-primary" onclick="submitSettings()">Lưu cài đặt</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: NGOAI MOC ==================== -->
+  <div id="modal-ngoai-moc" class="modal-backdrop hidden">
+    <div class="modal" style="max-width:440px">
+      <div class="modal-header">
+        <h3 id="nm-modal-title">Thêm phân nhóm Ngoài mốc</h3>
+        <button class="btn-danger-ghost" onclick="closeModal('modal-ngoai-moc')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Thuộc phần</label>
+            <select id="nm-prefix" class="input">
+              <option value="II">Phần II — Nhà cửa, VKT</option>
+              <option value="III">Phần III — Cây cối, hoa màu</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Tỷ lệ bồi thường (%)</label>
+            <input id="nm-rate" class="input tabular" type="number" value="70" min="1" max="100" onkeydown="if(event.key==='Enter')submitNgoaiMoc()">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Tên phân nhóm (để trống sẽ tự đặt theo %)</label>
+          <input id="nm-name" class="input" type="text" placeholder="VD: Tài sản ngoài mốc (hỗ trợ 70%)" onkeydown="if(event.key==='Enter')submitNgoaiMoc()">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeModal('modal-ngoai-moc')">Hủy</button>
+        <button id="nm-submit-btn" class="btn btn-primary" onclick="submitNgoaiMoc()">Thêm phân nhóm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: SCAN BBKD (AI) ==================== -->
+  <div id="modal-scan" class="modal-backdrop hidden">
+    <div class="modal modal-scan-full">
+      <div class="modal-header">
+        <h3>Quét Biên bản kiểm đếm &amp; Soi đối chiếu PDF song song (QĐ 99/2026 &amp; QĐ 46/2025)</h3>
+        <button class="btn-danger-ghost" onclick="closeModal('modal-scan')">✕</button>
+      </div>
+      <div class="modal-body" style="overflow:hidden">
+        <div id="scan-split" class="scan-split no-pdf">
+          <!-- Left: Controls + Review Table -->
+          <div class="scan-left-col">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+              <div class="segmented">
+                <button id="scan-tab-paste" class="active" onclick="switchScanTab('paste')">Dán kết quả Gemini Web</button>
+                <button id="scan-tab-api" onclick="switchScanTab('api')">Quét trực tiếp PDF/Ảnh (API)</button>
+              </div>
+              <div style="display:flex;align-items:center;gap:6px">
+                <label style="font-size:12px;font-weight:600">Đưa vào:</label>
+                <select id="scan-target-mode" class="input" style="width:155px;height:28px">
+                  <option value="current">Hộ đang chọn</option>
+                  <option value="new">Tạo thành hộ mới</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Tab 1: Paste -->
+            <div id="scan-pane-paste" style="display:flex;flex-direction:column;gap:6px">
+              <textarea id="scan-paste-text" class="input" rows="4" placeholder="Dán toàn bộ kết quả JSON / bảng Markdown từ Gemini Web vào đây..."></textarea>
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                <button class="btn btn-primary btn-sm" onclick="runWebPasteMatch()">Phân tích &amp; Áp giá ngay</button>
+                <button class="btn btn-secondary btn-sm" type="button" onclick="copyWebPrompt()" title="Sao chép câu lệnh Prompt chuẩn để dán lên Gemini Web">📋 Sao chép Prompt mẫu</button>
+                <button id="scan-paste-toggle" class="btn btn-ghost btn-sm hidden" type="button" onclick="toggleScanPasteBox()">Hiện ô dán văn bản</button>
+              </div>
+            </div>
+
+            <!-- Tab 2: Direct API -->
+            <div id="scan-pane-api" class="hidden" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+              <input id="scan-api-file" class="input" style="flex:1;height:28px" type="text" readonly placeholder="Chọn file PDF hoặc ảnh Biên bản kiểm đếm...">
+              <button class="btn btn-secondary btn-sm" onclick="pickScanFile()">Chọn file...</button>
+              <button id="btn-run-api-scan" class="btn btn-primary btn-sm" onclick="runApiScan()">Quét &amp; Áp giá (API)</button>
+              <button id="btn-cancel-api-scan" class="btn btn-tonal-warning btn-sm hidden" onclick="cancelApiScan()">Dừng / Hủy</button>
+            </div>
+
+            <div class="scan-subbar">
+              <div id="scan-status" style="font-size:12px;font-weight:600;color:var(--primary);min-width:0" class="truncate"></div>
+              <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
+                <div class="segmented" style="height:26px">
+                  <button id="scan-filter-all" class="active" style="font-size:11.5px;padding:0 8px" onclick="setScanFilter('all')">Tất cả</button>
+                  <button id="scan-filter-warn" style="font-size:11.5px;padding:0 8px" onclick="setScanFilter('warn')">Cần soát</button>
+                </div>
+                <button class="btn btn-tonal-primary btn-sm" style="height:26px" onclick="addManualScanRow()" title="Thêm 1 dòng hạng mục mới ngay tại đây">+ Thêm dòng</button>
+              </div>
+            </div>
+
+            <div class="table-wrap" style="flex:1;min-height:0">
+              <table class="grid-table scan-grid-table">
+                <thead>
+                  <tr>
+                    <th class="c-center" style="width:28px"><input type="checkbox" checked onchange="toggleAllScanRows(this.checked)"></th>
+                    <th class="c-center" style="width:40px">STT</th>
+                    <th style="width:92px">Mã đơn giá</th>
+                    <th style="min-width:220px">Nội dung hạng mục</th>
+                    <th class="c-center" style="width:44px">ĐVT</th>
+                    <th class="c-right" style="width:58px">KL</th>
+                    <th class="c-right" style="width:84px">Đơn giá</th>
+                    <th class="c-right" style="width:90px">Thành tiền</th>
+                    <th style="width:124px">Ghi chú soát</th>
+                  </tr>
+                </thead>
+                <tbody id="scan-results-body">
+                  <tr><td colspan="9" class="c-center" style="padding:20px;color:var(--outline)">Chưa có dữ liệu quét. Chọn file PDF hoặc dán kết quả ở trên.</td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Direct Pricing Drawer for Selected Scan Row -->
+            <div id="scan-direct-editor" class="scan-direct-editor hidden">
+              <div class="scan-ed-top">
+                <div class="scan-ed-meta">
+                  <span id="scan-ed-badge" class="code-pill">#1</span>
+                  <span id="scan-ed-raw" class="truncate" style="font-size:11.5px;color:var(--on-surface-variant)"></span>
+                </div>
+                <div class="scan-ed-cat-wrap">
+                  <input id="scan-cat-search" class="input" style="height:26px;font-size:12px" type="search"
+                         placeholder="🔍 Tra &amp; gán mã đơn giá (gõ tên hoặc mã, VD: hàng rào, PL3.9...)"
+                         oninput="debouncedScanCatSearch()" onfocus="debouncedScanCatSearch()"
+                         onkeydown="if(event.key==='Escape'){hideScanCatDropdown();}">
+                  <div id="scan-cat-dropdown" class="scan-cat-dropdown hidden"></div>
+                </div>
+                <button class="btn btn-secondary btn-sm scan-ed-del-btn" onclick="deleteActiveScanRow()" title="Xóa dòng này khỏi danh sách quét">Xóa</button>
+              </div>
+              <div class="scan-ed-fields">
+                <div class="scan-ed-field" style="flex:2.6;min-width:160px">
+                  <label>Nội dung hạng mục</label>
+                  <input id="scan-ed-name" class="input" type="text" onkeydown="if(event.key==='Enter')saveActiveScanRowFields()">
+                </div>
+                <div class="scan-ed-field" style="width:58px">
+                  <label>ĐVT</label>
+                  <input id="scan-ed-unit" class="input" style="text-align:center" type="text" onkeydown="if(event.key==='Enter')saveActiveScanRowFields()">
+                </div>
+                <div class="scan-ed-field" style="width:112px">
+                  <label>KL / Phép tính</label>
+                  <input id="scan-ed-qty" class="input tabular" style="text-align:right" type="text" onkeydown="if(event.key==='Enter')saveActiveScanRowFields()">
+                </div>
+                <div class="scan-ed-field" style="width:102px">
+                  <label>Đơn giá (đ)</label>
+                  <input id="scan-ed-price" class="input tabular" style="text-align:right" type="text" onkeydown="if(event.key==='Enter')saveActiveScanRowFields()">
+                </div>
+                <div class="scan-ed-field" style="width:54px">
+                  <label>Hệ số</label>
+                  <input id="scan-ed-heso" class="input tabular" style="text-align:right" type="text" onkeydown="if(event.key==='Enter')saveActiveScanRowFields()">
+                </div>
+                <div class="scan-ed-field" style="width:126px">
+                  <label>Hệ số Điều 1</label>
+                  <select id="scan-ed-art1" class="input" style="height:28px;font-size:11.5px" onchange="applyScanArticle1Factor(this.value)" title="Áp nhanh tỷ lệ/hệ số Điều 1 QĐ 99/2026 vào đơn giá">
+                    <option value="">Chọn nhanh…</option>
+                    <option value="1.0">100% — Gốc</option>
+                    <option value="0.7">70% — Tum chờ CT</option>
+                    <option value="0.65">65% — Nhà gỗ KHC</option>
+                    <option value="0.87">87% — Móng băng/cọc</option>
+                    <option value="1.03">×1,03 — Móng sâu</option>
+                    <option value="1.04">×1,04 — Móng sâu</option>
+                    <option value="1.05">×1,05 — Móng sâu</option>
+                    <option value="1.06">×1,06 — Móng sâu</option>
+                    <option value="1.07">×1,07 — Móng sâu</option>
+                    <option value="1.1">×1,10 — Móng sâu</option>
+                  </select>
+                </div>
+                <button class="btn btn-primary btn-sm" style="height:28px;align-self:flex-end" onclick="saveActiveScanRowFields()">Áp giá</button>
+              </div>
+              <div id="scan-ed-inspector" class="scan-ed-inspector hidden"></div>
+            </div>
+          </div>
+
+          <!-- Right: Live PDF Viewer with Auto-Jump, Auto-Scroll & Yellow Highlight Band -->
+          <div class="scan-pdf-col">
+            <div class="scan-pdf-toolbar">
+              <div style="display:flex;align-items:center;gap:4px">
+                <button class="btn btn-secondary btn-sm" onclick="stepPdfPage(-1)" title="Trang trước">◀</button>
+                <span id="pdf-page-indicator" class="tabular" style="font-weight:600;padding:0 6px">Trang - / -</span>
+                <button class="btn btn-secondary btn-sm" onclick="stepPdfPage(1)" title="Trang sau">▶</button>
+              </div>
+              <div style="display:flex;align-items:center;gap:4px">
+                <button class="btn btn-secondary btn-sm" onclick="adjustPdfZoom(-0.2)" title="Thu nhỏ">−</button>
+                <span id="pdf-zoom-indicator" class="tabular" style="font-weight:600;min-width:42px;text-align:center">100%</span>
+                <button class="btn btn-secondary btn-sm" onclick="adjustPdfZoom(0.2)" title="Phóng to">+</button>
+                <button class="btn btn-ghost btn-sm" onclick="resetPdfZoom()" title="Vừa chiều rộng">Vừa</button>
+              </div>
+            </div>
+            <div id="scan-pdf-viewport" class="scan-pdf-viewport">
+              <div id="scan-pdf-empty" style="margin:auto;text-align:center;color:var(--on-surface-variant);font-size:12.5px;padding:24px">
+                Chọn file PDF BBKĐ ở tab <b>Quét trực tiếp PDF/Ảnh (API)</b>.<br>
+                Khi bấm vào từng dòng kết quả bên trái, khung này sẽ <b>tự nhảy đúng trang PDF tương ứng</b>.
+              </div>
+              <div id="scan-pdf-stage" class="scan-pdf-stage hidden">
+                <img id="scan-pdf-img" alt="Trang BBKĐ">
+                <div id="scan-pdf-highlight" class="scan-pdf-highlight hidden"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeModal('modal-scan')">Đóng</button>
+        <button class="btn btn-primary" onclick="importScanResults()">Áp dụng vào bảng tính</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: PREVIEW ==================== -->
+  <div id="modal-preview" class="modal-backdrop hidden">
+    <div class="modal modal-xl">
+      <div class="modal-header">
+        <h3>Xem trước bảng áp giá bồi thường</h3>
+        <button class="btn-danger-ghost" onclick="closeModal('modal-preview')">✕</button>
+      </div>
+      <div id="preview-body" class="modal-body" style="background:#FFFFFF"></div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeModal('modal-preview')">Đóng</button>
+        <button class="btn btn-primary" onclick="window.print()">In bảng tính</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: UPDATE NOTES ==================== -->
+  <div id="modal-update-notes" class="modal-backdrop hidden">
+    <div class="modal" style="max-width:520px">
+      <div class="modal-header">
+        <h3 id="upd-notes-title">Cập nhật phiên bản mới</h3>
+        <button class="btn-danger-ghost" onclick="closeModal('modal-update-notes')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="upd-notes-body" style="white-space:pre-wrap;font-size:13px;line-height:1.55;color:var(--on-surface)"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeModal('modal-update-notes')">Để sau</button>
+        <button class="btn btn-primary" onclick="restartToUpdate()">🔄 Khởi động lại để cập nhật</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: CONFIRM CLOSE PROJECT ==================== -->
+  <div id="modal-confirm-close" class="modal-backdrop hidden">
+    <div class="modal" style="max-width:440px">
+      <div class="modal-header">
+        <h3>Chưa lưu thay đổi</h3>
+        <button class="btn-danger-ghost" onclick="closeModal('modal-confirm-close')">✕</button>
+      </div>
+      <div class="modal-body">
+        <p style="margin:0;font-size:13px;line-height:1.5;color:var(--on-surface)">
+          Hồ sơ hiện tại có thay đổi chưa được lưu. Bạn muốn lưu trước khi quay lại Trang chủ không?
+        </p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" onclick="closeModal('modal-confirm-close')">Hủy (Ở lại)</button>
+        <button class="btn btn-secondary" style="color:var(--error);border-color:rgba(186,26,26,0.3)" onclick="confirmCloseDiscard()">Không lưu</button>
+        <button class="btn btn-primary" onclick="confirmCloseSave()">Lưu &amp; về Trang chủ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== FLOATING UPDATE BANNER (BOTTOM-RIGHT) ==================== -->
+  <div id="update-banner" class="update-banner hidden" role="status" aria-live="polite">
+    <div class="update-banner-main">
+      <span class="update-banner-dot"></span>
+      <div class="update-banner-text">
+        <strong id="update-banner-title">Đã tải xong bản cập nhật mới</strong>
+        <span id="update-banner-sub">Sẵn sàng cài đặt khi khởi động lại</span>
+      </div>
+    </div>
+    <div class="update-banner-actions">
+      <button class="btn btn-secondary btn-sm" type="button" onclick="openUpdateNotesModal()">Xem thay đổi</button>
+      <button class="btn btn-primary btn-sm" type="button" onclick="restartToUpdate()">🔄 Khởi động lại để cập nhật</button>
+      <button class="btn-danger-ghost" type="button" title="Ẩn tạm" onclick="dismissUpdateBanner()">✕</button>
+    </div>
+  </div>
+
+  <div id="row-context-menu" class="ctx-menu hidden"></div>
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="js/state.js"></script>
+  <script src="js/table.js"></script>
+  <script src="js/households.js"></script>
+  <script src="js/catalog_inspector.js"></script>
+  <script src="js/pdf_viewer.js"></script>
+  <script src="js/scan_modal.js"></script>
+  <script src="js/modals_export.js"></script>
+  <script src="js/shortcuts.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -31,19 +31,6 @@ jobs:
       - name: Install dependencies
         run: python -m pip install -r requirements-dev.txt
 
-      - name: Run tests
-        run: python -m unittest discover -s tests -v
-
-      - name: Build one-file executable
-        run: python -m PyInstaller --clean --noconfirm Ap_Gia_QD46_HaTinh.spec
-
-      - name: Verify executable
-        shell: pwsh
-        run: |
-          if (-not (Test-Path "dist/Ap_Gia_QD46_HaTinh.exe" -PathType Leaf)) {
-            throw "PyInstaller did not create dist/Ap_Gia_QD46_HaTinh.exe"
-          }
-
       - name: Set package names
         id: package_names
         shell: pwsh
@@ -71,6 +58,63 @@ jobs:
           "app_version=$appVersion" >> $env:GITHUB_OUTPUT
           "artifact_name=$artifactName" >> $env:GITHUB_OUTPUT
 
+      - name: Sync APP_VERSION and version_info.txt
+        shell: pwsh
+        env:
+          APP_VERSION: ${{ steps.package_names.outputs.app_version }}
+          REPO: ${{ github.repository }}
+        run: |
+          if ($env:APP_VERSION -ne "0.0.0") {
+            $verPy = Get-Content "app/version.py" -Raw -Encoding UTF8
+            $verPy = $verPy -replace 'APP_VERSION\s*=\s*"[^"]*"', "APP_VERSION = `"$env:APP_VERSION`""
+            $verPy = $verPy -replace 'GITHUB_REPO\s*=\s*"[^"]*"', "GITHUB_REPO = `"$env:REPO`""
+            Set-Content "app/version.py" $verPy -Encoding UTF8 -NoNewline
+
+            $parts = ($env:APP_VERSION -split '\.' | ForEach-Object { [int]($_ -replace '[^0-9].*', '') })
+            while ($parts.Count -lt 4) { $parts += 0 }
+            $tuple = "$($parts[0]), $($parts[1]), $($parts[2]), $($parts[3])"
+            $dotted = "$($parts[0]).$($parts[1]).$($parts[2]).$($parts[3])"
+            $vi = Get-Content "packaging/version_info.txt" -Raw -Encoding UTF8
+            $vi = $vi -replace 'filevers=\([^)]*\)', "filevers=($tuple)"
+            $vi = $vi -replace 'prodvers=\([^)]*\)', "prodvers=($tuple)"
+            $vi = $vi -replace 'StringStruct\("FileVersion",\s*"[^"]*"\)', "StringStruct(`"FileVersion`", `"$dotted`")"
+            $vi = $vi -replace 'StringStruct\("ProductVersion",\s*"[^"]*"\)', "StringStruct(`"ProductVersion`", `"$dotted`")"
+            Set-Content "packaging/version_info.txt" $vi -Encoding UTF8 -NoNewline
+          }
+
+      - name: Lint with Ruff
+        run: ruff check app tests
+
+      - name: Run tests
+        run: pytest
+
+      - name: Build one-dir executable (no UPX, AV-friendly)
+        run: python -m PyInstaller --clean --noconfirm packaging/Ap_Gia_2026_HaTinh.spec
+
+      - name: Verify executable
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "dist/Ap_Gia_2026_HaTinh/Ap_Gia_2026_HaTinh.exe" -PathType Leaf)) {
+            throw "PyInstaller did not create dist/Ap_Gia_2026_HaTinh/Ap_Gia_2026_HaTinh.exe"
+          }
+
+      - name: Optional Authenticode code signing (app exe)
+        env:
+          CERT_B64: ${{ secrets.WINDOWS_CERT_BASE64 }}
+          CERT_PWD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+        shell: pwsh
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:CERT_B64) -or [string]::IsNullOrWhiteSpace($env:CERT_PWD)) {
+            Write-Host "No WINDOWS_CERT_BASE64/WINDOWS_CERT_PASSWORD secrets configured — skipping code signing."
+            exit 0
+          }
+          $certPath = Join-Path $env:RUNNER_TEMP "codesign.pfx"
+          [IO.File]::WriteAllBytes($certPath, [Convert]::FromBase64String($env:CERT_B64))
+          $signtool = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe" | Sort-Object FullName -Descending | Select-Object -First 1
+          if (-not $signtool) { throw "signtool.exe not found" }
+          & $signtool.FullName sign /f $certPath /p $env:CERT_PWD /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 "dist/Ap_Gia_2026_HaTinh/Ap_Gia_2026_HaTinh.exe"
+          Remove-Item $certPath -Force -ErrorAction SilentlyContinue
+
       - name: Install Inno Setup
         run: choco install innosetup --yes --no-progress
 
@@ -97,16 +141,16 @@ jobs:
             throw "Could not locate ISCC.exe after installing Inno Setup."
           }
 
-          Copy-Item "app/HUONG_DAN_SU_DUNG.txt" "dist/HUONG_DAN_SU_DUNG.txt" -Force
+          Copy-Item "docs/HUONG_DAN_SU_DUNG.txt" "dist/Ap_Gia_2026_HaTinh/HUONG_DAN_SU_DUNG.txt" -Force
           New-Item -ItemType Directory -Path "installer_output" -Force | Out-Null
           New-Item -ItemType Directory -Path "artifacts" -Force | Out-Null
 
-          & $isccPath "installer.iss"
+          & $isccPath "packaging/installer.iss"
           if ($LASTEXITCODE -ne 0) {
             throw "ISCC.exe failed with exit code $LASTEXITCODE."
           }
 
-          $setupName = "Ứng dụng áp giá_$env:PACKAGE_TAG.exe"
+          $setupName = "Ap_Gia_2026_HaTinh_Setup_$env:PACKAGE_TAG.exe"
           $setupPath = Join-Path "installer_output" $setupName
           if (-not (Test-Path $setupPath -PathType Leaf)) {
             throw "Inno Setup did not create $setupPath"
@@ -114,18 +158,63 @@ jobs:
 
           Copy-Item $setupPath "artifacts/$setupName" -Force
 
+      - name: Optional Authenticode code signing (Setup installer)
+        env:
+          CERT_B64: ${{ secrets.WINDOWS_CERT_BASE64 }}
+          CERT_PWD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+          PACKAGE_TAG: ${{ steps.package_names.outputs.package_tag }}
+        shell: pwsh
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:CERT_B64) -or [string]::IsNullOrWhiteSpace($env:CERT_PWD)) {
+            Write-Host "No WINDOWS_CERT_BASE64/WINDOWS_CERT_PASSWORD secrets configured — skipping Setup code signing."
+            exit 0
+          }
+          $certPath = Join-Path $env:RUNNER_TEMP "codesign.pfx"
+          [IO.File]::WriteAllBytes($certPath, [Convert]::FromBase64String($env:CERT_B64))
+          $signtool = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe" | Sort-Object FullName -Descending | Select-Object -First 1
+          if (-not $signtool) { throw "signtool.exe not found" }
+          $setupPath = "artifacts/Ap_Gia_2026_HaTinh_Setup_$env:PACKAGE_TAG.exe"
+          & $signtool.FullName sign /f $certPath /p $env:CERT_PWD /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 $setupPath
+          Remove-Item $certPath -Force -ErrorAction SilentlyContinue
+
       - name: Create Portable ZIP
         shell: pwsh
         env:
           PACKAGE_TAG: ${{ steps.package_names.outputs.package_tag }}
         run: |
-          $portableName = "Ap_Gia_QD46_HaTinh_Portable_$env:PACKAGE_TAG.zip"
+          $portableName = "Ap_Gia_2026_HaTinh_Portable_$env:PACKAGE_TAG.zip"
           $portablePath = Join-Path "artifacts" $portableName
-          Compress-Archive -Path "dist/*" -DestinationPath $portablePath -Force
+          Compress-Archive -Path "dist/Ap_Gia_2026_HaTinh/*" -DestinationPath $portablePath -Force
 
           if (-not (Test-Path $portablePath -PathType Leaf)) {
             throw "Portable ZIP was not created: $portablePath"
           }
+
+      - name: Generate auto-update manifest (latest.json)
+        shell: pwsh
+        env:
+          PACKAGE_TAG: ${{ steps.package_names.outputs.package_tag }}
+          APP_VERSION: ${{ steps.package_names.outputs.app_version }}
+          REPO: ${{ github.repository }}
+        run: |
+          $setupName = "Ap_Gia_2026_HaTinh_Setup_$env:PACKAGE_TAG.exe"
+          $portableName = "Ap_Gia_2026_HaTinh_Portable_$env:PACKAGE_TAG.zip"
+          $setupHash = (Get-FileHash "artifacts/$setupName" -Algorithm SHA256).Hash.ToLower()
+          $portableHash = (Get-FileHash "artifacts/$portableName" -Algorithm SHA256).Hash.ToLower()
+          $encodedSetup = [System.Uri]::EscapeDataString($setupName)
+          $encodedPortable = [System.Uri]::EscapeDataString($portableName)
+          $baseUrl = "https://github.com/$env:REPO/releases/download/$env:PACKAGE_TAG"
+          $manifest = [ordered]@{
+            version         = $env:APP_VERSION
+            tag             = $env:PACKAGE_TAG
+            setup_url       = "$baseUrl/$encodedSetup"
+            setup_sha256    = $setupHash
+            portable_url    = "$baseUrl/$encodedPortable"
+            portable_sha256 = $portableHash
+            release_url     = "https://github.com/$env:REPO/releases/tag/$env:PACKAGE_TAG"
+            notes           = "Phiên bản $env:PACKAGE_TAG — xem chi tiết thay đổi trên GitHub Releases."
+          }
+          $manifest | ConvertTo-Json -Depth 4 | Set-Content "artifacts/latest.json" -Encoding UTF8
 
       - name: Verify package files
         shell: pwsh
@@ -133,8 +222,9 @@ jobs:
           PACKAGE_TAG: ${{ steps.package_names.outputs.package_tag }}
         run: |
           $expected = @(
-            "artifacts/Ứng dụng áp giá_$env:PACKAGE_TAG.exe",
-            "artifacts/Ap_Gia_QD46_HaTinh_Portable_$env:PACKAGE_TAG.zip"
+            "artifacts/Ap_Gia_2026_HaTinh_Setup_$env:PACKAGE_TAG.exe",
+            "artifacts/Ap_Gia_2026_HaTinh_Portable_$env:PACKAGE_TAG.zip",
+            "artifacts/latest.json"
           )
           foreach ($file in $expected) {
             if (-not (Test-Path $file -PathType Leaf)) {
@@ -168,9 +258,10 @@ jobs:
         env:
           TAG: ${{ github.ref_name }}
         run: |
-          test -f "release-assets/Ứng dụng áp giá_${TAG}.exe"
-          test -f "release-assets/Ap_Gia_QD46_HaTinh_Portable_${TAG}.zip"
-          test "$(find release-assets -maxdepth 1 -type f | wc -l)" -eq 2
+          test -f "release-assets/Ap_Gia_2026_HaTinh_Setup_${TAG}.exe"
+          test -f "release-assets/Ap_Gia_2026_HaTinh_Portable_${TAG}.zip"
+          test -f "release-assets/latest.json"
+          test "$(find release-assets -maxdepth 1 -type f | wc -l)" -eq 3
 
       - name: Create release with generated notes
         uses: softprops/action-gh-release@v2.6.0
@@ -178,7 +269,26 @@ jobs:
           tag_name: ${{ github.ref_name }}
           generate_release_notes: true
           fail_on_unmatched_files: true
+          body: |
+            ## Tải về & Cài đặt (Windows 10 / 11)
+
+            - **Bản cài đặt (Khuyên dùng):** `Ap_Gia_2026_HaTinh_Setup_${{ github.ref_name }}.exe` — tự tạo shortcut và gắn mở thẳng file `.gpmb` / `.apgia`.
+            - **Bản chạy ngay (Portable):** `Ap_Gia_2026_HaTinh_Portable_${{ github.ref_name }}.zip` — giải nén rồi chạy `Ap_Gia_2026_HaTinh.exe`, không cần cài đặt.
+
+            > **Lưu ý khi mở lần đầu (Windows SmartScreen):**
+            > Do bộ cài hiện chưa ký chứng chỉ số thương mại, lần đầu chạy Windows có thể hiện bảng xanh *"Windows protected your PC"* (*Windows đã bảo vệ máy tính của bạn*).
+            > Để tiếp tục cài đặt an toàn: bấm **More info** (*Thông tin thêm*) → bấm **Run anyway** (*Vẫn chạy*).
+            > Phần mềm tự động kiểm tra mã toàn vẹn **SHA-256** (`latest.json`) cho mọi bản cập nhật sau này.
+
+            ---
           files: |
-            release-assets/Ứng dụng áp giá_${{ github.ref_name }}.exe
-            release-assets/Ap_Gia_QD46_HaTinh_Portable_${{ github.ref_name }}.zip
+            release-assets/Ap_Gia_2026_HaTinh_Setup_${{ github.ref_name }}.exe
+            release-assets/Ap_Gia_2026_HaTinh_Portable_${{ github.ref_name }}.zip
+            release-assets/latest.json
           token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Remind maintainer to submit to Microsoft WDSI
+        shell: bash
+        run: |
+          echo "### Gợi ý sau khi phát hành (giảm cảnh báo SmartScreen/Defender miễn phí)" >> "$GITHUB_STEP_SUMMARY"
+          echo "Tải file \`Ap_Gia_2026_HaTinh_Setup_${{ github.ref_name }}.exe\` và gửi 1 lần tại https://www.microsoft.com/en-us/wdsi/filesubmission (chọn **Software developer**) để Microsoft xác nhận an toàn (thường duyệt trong 24–48 giờ)." >> "$GITHUB_STEP_SUMMARY"

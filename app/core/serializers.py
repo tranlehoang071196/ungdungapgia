@@ -1,14 +1,31 @@
 """
 Serializers for .apgia project files with 100% backward compatibility.
 """
+import gzip
 import json
 import os
 import tempfile
+import time
 import uuid
+import zlib
 from typing import Dict, Any, Union
 from pathlib import Path
 from core.models import ProjectData, Household
 from core.calculator import finite_number
+
+
+def atomic_replace_with_retry(src: Union[str, Path], dst: Union[str, Path], attempts: int = 5) -> None:
+    """Replace dst with src, retrying briefly on transient Windows file locks (Defender/Indexer/OneDrive)."""
+    delay = 0.03
+    for attempt in range(attempts):
+        try:
+            os.replace(src, dst)
+            return
+        except PermissionError:
+            if attempt + 1 >= attempts:
+                raise
+            time.sleep(delay)
+            delay = min(0.2, delay * 2)
 
 
 def _text_field(data: Dict[str, Any], key: str, default: str) -> str:
@@ -31,8 +48,6 @@ def _text_list(data: Dict[str, Any], key: str) -> list:
     return ["" if item is None else str(item) for item in value]
 
 def project_to_dict(proj: ProjectData) -> Dict[str, Any]:
-    for hh in proj.households:
-        hh.renumber_section_iii()
     return {
         "ten_du_an": proj.ten_du_an,
         "co_quan_cap_tren": proj.co_quan_cap_tren,
@@ -42,6 +57,7 @@ def project_to_dict(proj: ProjectData) -> Dict[str, Any]:
         "council_name": proj.council_name,
         "he_so_nha_mac_dinh": proj.he_so_nha_mac_dinh,
         "footer_mode": proj.footer_mode,
+        "pricing_mode": proj.pricing_mode,
         "can_cu_phap_ly": proj.can_cu_phap_ly,
         "members": proj.members,
         "lanh_dao_phong": proj.lanh_dao_phong,
@@ -69,7 +85,12 @@ def project_from_dict(data: Dict[str, Any]) -> ProjectData:
     active_id = _text_field(data, "active_household_id", "")
     if active_id not in seen_ids and hhs:
         active_id = hhs[0].id
-    return ProjectData(
+    mode = data.get("pricing_mode", 1)
+    if mode is None:
+        mode = 1
+    if mode not in (1, 2):
+        raise ValueError("Chế độ áp giá không hợp lệ")
+    project = ProjectData(
         ten_du_an=_text_field(data, "ten_du_an", "Dự án Bồi thường, hỗ trợ & TĐC trên địa bàn tỉnh Hà Tĩnh"),
         co_quan_cap_tren=_text_field(data, "co_quan_cap_tren", "UBND TỈNH HÀ TĨNH"),
         don_vi_lap=_text_field(data, "don_vi_lap", "TRUNG TÂM PHÁT TRIỂN QUỸ ĐẤT TỈNH"),
@@ -78,46 +99,69 @@ def project_from_dict(data: Dict[str, Any]) -> ProjectData:
         council_name=_text_field(data, "council_name", "Trung tâm Phát triển quỹ đất tỉnh"),
         he_so_nha_mac_dinh=default_house_coefficient,
         footer_mode=_text_field(data, "footer_mode", "signatures"),
+        pricing_mode=mode,
         can_cu_phap_ly=_text_list(data, "can_cu_phap_ly"),
         members=_text_list(data, "members"),
-        lanh_dao_phong=_text_field(data, "lanh_dao_phong", "Nguyễn Chí Công") or "Nguyễn Chí Công",
-        giam_doc=_text_field(data, "giam_doc", "Thân Viết Văn") or "Thân Viết Văn",
+        lanh_dao_phong=_text_field(data, "lanh_dao_phong", "Nguyễn Chí Công"),
+        giam_doc=_text_field(data, "giam_doc", "Thân Viết Văn"),
         active_household_id=active_id,
         households=hhs
     )
+    project.sync_pricing_mode()
+    return project
 
 def load_project_from_file(file_path: Union[str, Path]) -> ProjectData:
-    """Load a project file and validate its serialized numeric values."""
+    """Load a .gpmb (gzip) or legacy .apgia/.json project file and validate numeric values."""
     def reject_constant(value):
         raise ValueError(f"Hồ sơ chứa giá trị số không hợp lệ: {value}")
 
-    with Path(file_path).open("r", encoding="utf-8") as f:
-        data = json.load(f, parse_constant=reject_constant,
-                         parse_float=lambda value: finite_number(value, "Số trong hồ sơ"))
+    raw_bytes = Path(file_path).read_bytes()
+    try:
+        if raw_bytes[:2] == b"\x1f\x8b":
+            text = gzip.decompress(raw_bytes).decode("utf-8-sig")
+        else:
+            text = raw_bytes.decode("utf-8-sig")
+    except (gzip.BadGzipFile, zlib.error, UnicodeDecodeError, EOFError) as exc:
+        raise ValueError(f"Tệp hồ sơ bị hỏng hoặc không đúng định dạng UTF-8/Gzip: {exc}") from exc
+    data = json.loads(
+        text,
+        parse_constant=reject_constant,
+        parse_float=lambda value: finite_number(value, "Số trong hồ sơ"),
+    )
     return project_from_dict(data)
 
 def save_project_to_file(
     proj: ProjectData,
     file_path: Union[str, Path],
     atomic: bool = True,
+    compress: bool = True,
 ) -> None:
-    """Serialize a project, using a same-directory temporary file by default."""
+    """Serialize a project as gzip-compressed compact JSON (.gpmb) using atomic writes."""
     p = Path(file_path)
     data = project_to_dict(proj)
+    use_gzip = compress and p.suffix.lower() != ".json"
+    if use_gzip:
+        payload = gzip.compress(
+            json.dumps(data, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode("utf-8"),
+            compresslevel=6,
+        )
+    else:
+        payload = json.dumps(data, ensure_ascii=False, indent=2, allow_nan=False).encode("utf-8")
+
     if atomic:
         p.parent.mkdir(parents=True, exist_ok=True)
         fd, temp_name = tempfile.mkstemp(dir=p.parent, prefix=f".{p.name}-", suffix=".tmp")
         try:
-            with os.fdopen(fd, "w", encoding="utf-8") as f:
-                json.dump(data, f, ensure_ascii=False, indent=2, allow_nan=False)
+            with os.fdopen(fd, "wb") as f:
+                f.write(payload)
                 f.flush()
                 os.fsync(f.fileno())
-            os.replace(temp_name, p)
+            atomic_replace_with_retry(temp_name, p)
         finally:
             try:
                 os.unlink(temp_name)
-            except FileNotFoundError:
+            except OSError:
                 pass
     else:
-        with p.open("w", encoding="utf-8") as f:
-            json.dump(data, f, ensure_ascii=False, indent=2, allow_nan=False)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(payload)

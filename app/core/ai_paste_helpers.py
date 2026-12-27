@@ -41,8 +41,15 @@ def _merge_page_continuations(items: List[Dict[str, Any]]) -> List[Dict[str, Any
             previous["quy_cach_kich_thuoc"] = previous_spec
 
         current_formula = str(item.get("phep_tinh", "") or item.get("phep_tinh_khoi_luong", "") or "").strip()
-        if current_formula and not previous.get("phep_tinh"):
-            previous["phep_tinh"] = current_formula
+        if current_formula:
+            prev_formula = str(previous.get("phep_tinh", "") or "").strip()
+            if not prev_formula:
+                previous["phep_tinh"] = current_formula
+            elif current_formula not in prev_formula:
+                if current_formula.startswith(("+", "-", "*", "/", "x", "X", "×", "÷")):
+                    previous["phep_tinh"] = f"{prev_formula} {current_formula}".strip()
+                else:
+                    previous["phep_tinh"] = f"{prev_formula} + {current_formula}".strip()
 
         if not previous.get("dvt") and item.get("dvt"):
             previous["dvt"] = item.get("dvt")
