@@ -291,6 +291,23 @@ class TestProjectQcChecker(unittest.TestCase):
         self.assertEqual(res.block.adjustments[0].code, "QC02.I.10.2")
         self.assertEqual(res.block.adjustments[0].price, 50_000.0)
 
+    def test_pl02_sub_stts_2a_2b_2c_merge_into_single_parent_row(self):
+        from core.auto_matcher import AutoPricingMatcher
+        from data.catalog_repo import CatalogRepository
+
+        repo = CatalogRepository(str(APP_DIR / "data" / "don_gia_2026.json"))
+        matcher = AutoPricingMatcher(repo, default_he_so_nha=1.15)
+        results = matcher.match_all_items([
+            {"stt": "2a", "ten_tai_san": "Cây chuối", "quy_cach_kich_thuoc": "Loại mới trồng", "dvt": "cây", "khoi_luong": 38, "ma_qd": "PL02.I.10"},
+            {"stt": "2b", "ten_tai_san": "Cây chuối", "quy_cach_kich_thuoc": "Loại sinh trưởng PTOS", "dvt": "cây", "khoi_luong": 84, "ma_qd": "PL02.I.10"},
+            {"stt": "2c", "ten_tai_san": "Cây chuối", "quy_cach_kich_thuoc": "Loại có quả", "dvt": "cây", "khoi_luong": 5, "ma_qd": "PL02.I.10"},
+        ])
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0].block.stt, "2")
+        self.assertEqual(results[0].display_stt, "2")
+        self.assertEqual([a.code for a in results[0].block.adjustments], ["QC02.I.10.1", "QC02.I.10.2", "QC02.I.10.4"])
+        self.assertEqual([a.qty for a in results[0].block.adjustments], [38.0, 84.0, 5.0])
+
 
 if __name__ == "__main__":
     unittest.main()

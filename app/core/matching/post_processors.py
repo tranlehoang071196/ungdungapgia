@@ -1183,32 +1183,46 @@ def apply_door_diff_adjustments(
     return results
 
 
+def _base_pl02_stt(stt: Any) -> str:
+    """Extract numeric base STT for PL02 sub-items (e.g. '2a', '2b', '2.1' -> '2')."""
+    s = str(stt or "").strip()
+    if not s:
+        return ""
+    m = re.match(r"^(\d+)(?:[a-zA-Z]+|\.\d+)?$", s)
+    return m.group(1) if m else s
+
+
 def merge_same_stt_pl02_results(results: List[Any]) -> List[Any]:
     """
-    Merge consecutive PL02 (tree/crop) MatchResults that share the same non-empty STT,
-    catalog code, and tree name into a single composite MainItemBlock with multiple Quy cách rows.
-    Items with different STTs (e.g. TT 1 'Cây chuối' and TT 2 'Cây chuối') are NEVER merged.
+    Merge consecutive PL02 (tree/crop) MatchResults that share the same non-empty base STT
+    (including sub-labels like 2a, 2b, 2c -> 2), catalog code, and tree name into a single
+    composite MainItemBlock with multiple Quy cách rows.
+    Items with different base STTs (e.g. TT 1 'Cây chuối' and TT 2 'Cây chuối') are NEVER merged.
     """
     merged: List[Any] = []
     for res in results:
         blk = getattr(res, "block", None)
+        cur_base_stt = _base_pl02_stt(blk.stt) if blk is not None else ""
         if (
             merged
             and blk is not None
             and blk.code.startswith("PL02.")
             and blk.section.startswith("III")
-            and blk.stt.strip()
+            and cur_base_stt
             and blk.adjustments
         ):
             prev = merged[-1]
             pblk = getattr(prev, "block", None)
+            prev_base_stt = _base_pl02_stt(pblk.stt) if pblk is not None else ""
             if (
                 pblk is not None
                 and pblk.code == blk.code
-                and pblk.stt.strip() == blk.stt.strip()
+                and prev_base_stt == cur_base_stt
                 and remove_accents(pblk.name) == remove_accents(blk.name)
                 and pblk.adjustments
             ):
+                pblk.stt = cur_base_stt
+                prev.display_stt = cur_base_stt
                 pblk.adjustments.extend(blk.adjustments)
                 total_qty = sum(float(a.qty or 0) for a in pblk.adjustments)
                 pblk.qty = total_qty

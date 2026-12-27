@@ -117,6 +117,12 @@ def match_pl02_size(
                 break
     # Stage / state matching (e.g. Cây chuối, Đu đủ: mới trồng / phát triển ổn định / có buồng / có quả)
     if chosen is None:
+        has_neg_fruit = any(
+            neg in combined_clean for neg in ["chua co qua", "chua cho qua", "chua co hoa", "chua co buong"]
+        )
+        has_pos_fruit = (
+            any(k in combined_clean for k in ["co buong", "co qua", "da co qua"]) and not has_neg_fruit
+        )
         for sz in sizes:
             sz_clean = remove_accents(sz["name"])
             if "moi trong" in combined_clean and "moi trong" in sz_clean:
@@ -143,7 +149,8 @@ def match_pl02_size(
                         "chua co buong",
                     ]
                 )
-                and not any(k in combined_clean for k in ["moi trong", "co buong", "co qua", "da co qua"])
+                and "moi trong" not in combined_clean
+                and not has_pos_fruit
                 and any(k in sz_clean for k in ["on dinh", "chua co qua", "chua cho qua", "chua co hoa", "chua cho thu"])
             ):
                 chosen = sz
@@ -156,11 +163,7 @@ def match_pl02_size(
             ):
                 chosen = sz
                 break
-            if (
-                any(k in combined_clean for k in ["co buong", "co qua", "da co qua"])
-                and not any(neg in combined_clean for neg in ["chua co qua", "chua cho qua", "chua co hoa", "chua co buong"])
-                and any(k in sz_clean for k in ["co buong", "co qua", "cho thu hoach"])
-            ):
+            if has_pos_fruit and any(k in sz_clean for k in ["co buong", "co qua", "cho thu hoach"]):
                 chosen = sz
                 break
 
