@@ -166,6 +166,7 @@ async function onFxKeyDown(e) {
   );
   if (st && st.error) showToast(st.error, 3500);
   applyState(st);
+  await refreshInspectorIfOpen(SELECTED_ROW.block_id);
 }
 
 async function deleteRow(row_type, block_id, adj_id) {
@@ -260,5 +261,6 @@ async function applyMainArticle1Factor(val) {
   const st = await api().apply_block_article1_factor(SELECTED_ROW.block_id, factor);
   if (st && st.error) { showToast(st.error, 4000); return; }
   applyState(st);
+  await refreshInspectorIfOpen(SELECTED_ROW.block_id);
   showToast(factor === 1.0 ? "Đã khôi phục đơn giá gốc (100%)" : `Đã áp hệ số Điều 1 (×${factor}) vào đơn giá`);
 }

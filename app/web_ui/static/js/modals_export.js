@@ -369,6 +369,7 @@ async function ctxPaste(after_id) {
 
 async function ctxPasteAdjs(block_id) {
   applyState(await api().paste_adjustments(block_id));
+  await refreshInspectorIfOpen(block_id);
   showToast("Đã dán bộ điều chỉnh");
 }
 
@@ -380,17 +381,21 @@ function ctxStartAssignCode(block_id) {
 
 async function ctxResynth(block_id) {
   applyState(await api().resynthesize_block_name(block_id));
+  await refreshInspectorIfOpen(block_id);
   showToast("Đã tổng hợp lại tên mục chính");
 }
 
 async function ctxSwitchSec(block_id, sec) {
   applyState(await api().switch_block_section(block_id, sec));
+  await refreshInspectorIfOpen(block_id);
   showToast(`Đã chuyển sang phân nhóm ${sec}`);
 }
 
 async function ctxClearAll() {
   if (!confirm("Xóa toàn bộ các hạng mục trong bảng của hộ này?")) return;
   SELECTED_ROW = null;
+  CURRENT_INSPECTOR = null;
   applyState(await api().clear_all_rows());
+  renderInspector();
   showToast("Đã xóa sạch bảng hộ hiện tại");
 }

@@ -27,10 +27,13 @@ function switchRightTab(tab) {
     const rightOpen = !grid.classList.contains("right-collapsed");
     grid.classList.toggle("right-pdf-wide", isPdf && rightOpen);
     // Automatically collapse left household sidebar during Soi PDF so table + PDF have full width
+    const leftBtn = document.getElementById("btn-toggle-left");
     if (isPdf && rightOpen) {
       grid.classList.add("left-collapsed");
+      if (leftBtn) leftBtn.classList.remove("btn-tonal-primary");
     } else if (!LEFT_PANE_USER_COLLAPSED) {
       grid.classList.remove("left-collapsed");
+      if (leftBtn) leftBtn.classList.add("btn-tonal-primary");
     }
   }
 
@@ -51,7 +54,10 @@ function toggleRightPane() {
     btn.classList.toggle("btn-ghost", hidden);
   }
   if (ACTIVE_RIGHT_TAB === "pdf") {
-    grid.classList.toggle("left-collapsed", !hidden || LEFT_PANE_USER_COLLAPSED);
+    const leftCollapsed = !hidden || LEFT_PANE_USER_COLLAPSED;
+    grid.classList.toggle("left-collapsed", leftCollapsed);
+    const leftBtn = document.getElementById("btn-toggle-left");
+    if (leftBtn) leftBtn.classList.toggle("btn-tonal-primary", !leftCollapsed);
   }
 }
 
@@ -133,6 +139,26 @@ async function loadBlockInspector(block_id) {
   if (!block_id || !api()) return;
   CURRENT_INSPECTOR = await api().get_block_inspector(block_id);
   renderInspector();
+}
+
+async function refreshInspectorIfOpen(block_id = "") {
+  const targetBid = block_id
+    || (SELECTED_ROW && SELECTED_ROW.block_id)
+    || (CURRENT_INSPECTOR && CURRENT_INSPECTOR.block && CURRENT_INSPECTOR.block.id)
+    || "";
+  if (!targetBid) {
+    CURRENT_INSPECTOR = null;
+    renderInspector();
+    return;
+  }
+  const stillExists = APP_STATE && Array.isArray(APP_STATE.rows)
+    && APP_STATE.rows.some((r) => r.row_type === "MAIN" && r.block_id === targetBid);
+  if (!stillExists) {
+    CURRENT_INSPECTOR = null;
+    renderInspector();
+    return;
+  }
+  await loadBlockInspector(targetBid);
 }
 
 function renderInspector() {

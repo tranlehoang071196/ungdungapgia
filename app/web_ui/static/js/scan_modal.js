@@ -292,13 +292,18 @@ async function addManualScanRow() {
 
 async function deleteActiveScanRow() {
   if (SCAN_ACTIVE_IDX < 0 || SCAN_ACTIVE_IDX >= SCAN_ROWS.length) return;
-  const res = await api().delete_scan_row(SCAN_ACTIVE_IDX);
+  const delIdx = SCAN_ACTIVE_IDX;
+  const prevChecks = SCAN_ROWS.filter((_, i) => i !== delIdx).map((r) => !!r.checked);
+  const res = await api().delete_scan_row(delIdx);
   if (res.error) { showToast(res.error, 3000); return; }
-  SCAN_ROWS = res.rows || [];
+  SCAN_ROWS = (res.rows || []).map((r, i) => ({
+    ...r,
+    checked: i < prevChecks.length ? prevChecks[i] : r.checked,
+  }));
   if (SCAN_ACTIVE_IDX >= SCAN_ROWS.length) SCAN_ACTIVE_IDX = SCAN_ROWS.length - 1;
   renderScanTable();
   populateScanDirectEditor();
-  if (SCAN_ACTIVE_IDX >= 0) await loadScanRowInspector(SCAN_ACTIVE_IDX);
+  await loadScanRowInspector(SCAN_ACTIVE_IDX);
   showToast("Đã xóa dòng khỏi danh sách quét");
 }
 
@@ -373,7 +378,7 @@ async function runApiScan() {
     }
     SCAN_ROWS = res.rows || [];
     SCAN_ACTIVE_IDX = SCAN_ROWS.length ? 0 : -1;
-    SCAN_FILTER = "all";
+    setScanFilter("all");
     if (res.total_pages) PDF_TOTAL_PAGES = res.total_pages;
     document.getElementById("scan-status").textContent =
       `Hoàn tất! Đọc được ${SCAN_ROWS.length} hạng mục${res.usage_vnd ? ` (chi phí ước tính ~${res.usage_vnd} đ)` : ""}. Nhấp dòng để soi PDF & áp giá trực tiếp.`;
@@ -494,7 +499,11 @@ async function updateScanRowAdjQty(idx, adjIdx, rawVal) {
 }
 
 function toggleAllScanRows(checked) {
-  SCAN_ROWS.forEach((r) => (r.checked = checked));
+  SCAN_ROWS.forEach((r) => {
+    if (SCAN_FILTER === "all" || r.needs_review) {
+      r.checked = checked;
+    }
+  });
   renderScanTable();
 }
 
