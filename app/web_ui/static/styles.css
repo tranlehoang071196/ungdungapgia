@@ -761,8 +761,13 @@ table.grid-table tbody tr.row-adj {
 }
 table.grid-table tbody tr.row-adj:hover { background: #FAFBFD; }
 table.grid-table tbody tr.selected {
-  background: #FFFFFF !important;
-  box-shadow: inset 3px 0 0 var(--primary), inset 0 1px 0 var(--primary), inset 0 -1px 0 var(--primary);
+  background: rgba(0, 79, 150, 0.035) !important;
+}
+table.grid-table tbody tr.selected > td {
+  box-shadow: inset 0 1.5px 0 var(--primary), inset 0 -1.5px 0 var(--primary);
+}
+table.grid-table tbody tr.selected > td:first-child {
+  box-shadow: inset 3px 0 0 var(--primary), inset 0 1.5px 0 var(--primary), inset 0 -1.5px 0 var(--primary);
 }
 table.grid-table td {
   padding: 7px 8px;
