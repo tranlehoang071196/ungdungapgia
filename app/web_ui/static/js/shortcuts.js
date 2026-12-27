@@ -28,6 +28,10 @@ document.addEventListener("keydown", (e) => {
       showToast("Đã hủy chế độ đổi mã đơn giá");
       return;
     }
+    if (typeof MULTI_SELECTED_BLOCKS !== "undefined" && MULTI_SELECTED_BLOCKS.size > 0) {
+      clearMultiSelection();
+      return;
+    }
   }
   if (e.key === "F1") { e.preventDefault(); openUserGuide(); return; }
   if (_getOpenModalElement()) return;
@@ -83,6 +87,24 @@ document.addEventListener("keydown", (e) => {
   } else if (e.key === "F2" && !inInput && SELECTED_ROW) {
     e.preventDefault();
     if (typeof editSelectedCellWithF2 === "function") editSelectedCellWithF2();
+  } else if (e.key === "Enter" && !inInput && !e.ctrlKey && !e.altKey && SELECTED_ROW) {
+    e.preventDefault();
+    if (typeof editSelectedCellWithF2 === "function") editSelectedCellWithF2();
+  } else if (e.key === "Tab" && !inInput && SELECTED_ROW) {
+    e.preventDefault();
+    if (typeof navigateTableCell === "function") navigateTableCell(0, e.shiftKey ? -1 : 1, true);
+  } else if (!e.altKey && !e.ctrlKey && !inInput && e.key === "ArrowUp") {
+    e.preventDefault();
+    if (typeof navigateTableCell === "function") navigateTableCell(-1, 0, false);
+  } else if (!e.altKey && !e.ctrlKey && !inInput && e.key === "ArrowDown") {
+    e.preventDefault();
+    if (typeof navigateTableCell === "function") navigateTableCell(1, 0, false);
+  } else if (!e.altKey && !e.ctrlKey && !inInput && e.key === "ArrowLeft" && SELECTED_ROW) {
+    e.preventDefault();
+    if (typeof navigateTableCell === "function") navigateTableCell(0, -1, false);
+  } else if (!e.altKey && !e.ctrlKey && !inInput && e.key === "ArrowRight" && SELECTED_ROW) {
+    e.preventDefault();
+    if (typeof navigateTableCell === "function") navigateTableCell(0, 1, false);
   } else if (e.key === "F4") {
     e.preventDefault();
     toggleRightPane();

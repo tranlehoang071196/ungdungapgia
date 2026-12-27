@@ -234,6 +234,7 @@ async function selectHousehold(id) {
   await flushHouseholdMetaIfNeeded();
   SELECTED_ROW = null;
   CURRENT_INSPECTOR = null;
+  if (typeof clearMultiSelection === "function") clearMultiSelection();
   if (typeof LAST_ISSUE_JUMP_BID !== "undefined") LAST_ISSUE_JUMP_BID = "";
   setCatalogTarget("");
   const st = await api().select_household(id);

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import copy
 import uuid
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 from core.calculator import (
     eval_expr,
@@ -186,6 +186,34 @@ class HouseholdAndRowsMixin:
             return self._build_state()
         self._push_undo()
         self.active_hh.update_block_for_section(blk, target_section)
+        self._mark_dirty()
+        return self._build_state()
+
+    def bulk_switch_block_section(self, block_ids: List[str], target_section: str) -> Dict[str, Any]:
+        """Move multiple main blocks to another section in a single undoable step."""
+        ids = {str(x) for x in (block_ids or []) if str(x).strip()}
+        if not ids or not target_section:
+            return self._build_state()
+        targets = [b for b in self.active_hh.blocks if b.id in ids]
+        if not targets:
+            return self._build_state()
+        self._push_undo()
+        for blk in targets:
+            self.active_hh.update_block_for_section(blk, target_section)
+        self._mark_dirty()
+        return self._build_state()
+
+    def bulk_delete_blocks(self, block_ids: List[str]) -> Dict[str, Any]:
+        """Delete multiple main blocks in a single undoable step."""
+        ids = {str(x) for x in (block_ids or []) if str(x).strip()}
+        if not ids:
+            return self._build_state()
+        before = len(self.active_hh.blocks)
+        kept = [b for b in self.active_hh.blocks if b.id not in ids]
+        if len(kept) == before:
+            return self._build_state()
+        self._push_undo()
+        self.active_hh.blocks = kept
         self._mark_dirty()
         return self._build_state()
 

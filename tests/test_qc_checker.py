@@ -224,6 +224,32 @@ class TestProjectQcChecker(unittest.TestCase):
         self.assertTrue(res2["ok"])
         self.assertEqual(res2["qc"]["dismissed_count"], 0)
 
+    def test_bulk_switch_section_and_bulk_delete_single_undo(self):
+        bridge = WebViewBridge()
+        bridge.new_project({"ten_du_an": "Dự án Bulk Test", "he_so_nha_mac_dinh": 1.1})
+        b1 = bridge.add_blank_row("II.a")["block_id"]
+        b2 = bridge.add_blank_row("II.a")["block_id"]
+        b3 = bridge.add_blank_row("II.a")["block_id"]
+        bridge.add_ngoai_moc_section("II", 70, "Ngoài mốc 70%")
+
+        bridge.bulk_switch_block_section([b1, b2], "II.b")
+        secs = {b.id: b.section for b in bridge.active_hh.blocks}
+        self.assertEqual(secs[b1], "II.b")
+        self.assertEqual(secs[b2], "II.b")
+        self.assertEqual(secs[b3], "II.a")
+
+        # Single undo restores both blocks back to II.a
+        bridge.undo()
+        secs_after_undo = {b.id: b.section for b in bridge.active_hh.blocks}
+        self.assertEqual(secs_after_undo[b1], "II.a")
+        self.assertEqual(secs_after_undo[b2], "II.a")
+
+        # Bulk delete removes 2 blocks in 1 undo step
+        bridge.bulk_delete_blocks([b1, b2])
+        self.assertEqual(len(bridge.active_hh.blocks), 1)
+        bridge.undo()
+        self.assertEqual(len(bridge.active_hh.blocks), 3)
+
 
 if __name__ == "__main__":
     unittest.main()

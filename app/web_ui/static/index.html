@@ -325,9 +325,21 @@
             <button class="btn btn-secondary btn-sm" onclick="jumpToFirstIssue()">Đi tới dòng lỗi</button>
           </div>
 
+          <!-- Multi-Row Selection Batch Bar -->
+          <div id="multi-select-bar" class="multi-select-bar hidden">
+            <span id="multi-select-count">Đã chọn 0 mục</span>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+              <select id="multi-select-sec" class="input" style="width:185px;height:26px;font-size:12px" onchange="bulkSwitchSelectedSection(this.value)">
+                <option value="">Chuyển phân nhóm…</option>
+              </select>
+              <button class="btn btn-secondary btn-sm" style="color:var(--error);border-color:rgba(186,26,26,0.3)" type="button" onclick="bulkDeleteSelectedRows()">Xóa mục đã chọn</button>
+              <button class="btn btn-ghost btn-sm" type="button" onclick="clearMultiSelection()">Bỏ chọn (Esc)</button>
+            </div>
+          </div>
+
           <!-- Spreadsheet Table -->
           <div class="table-wrap">
-            <table class="grid-table">
+            <table id="main-grid-table" class="grid-table">
               <thead>
                 <tr>
                   <th class="c-center" style="width:40px">TT</th>
