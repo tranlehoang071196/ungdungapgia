@@ -202,6 +202,19 @@ class StateBuilderMixin:
             masked = f"{kval[:6]}…{kval[-4:]}" if len(kval) > 12 else ("••••" if kval else "")
             masked_keys.append({"idx": i, "label": lbl, "masked": masked, "is_active": i == active_k_idx})
 
+        qc_key = (
+            id(self.project),
+            getattr(self, "_dirty_gen", 0),
+            len(self.project.households),
+            tuple(self.project.qc_dismissed_keys or ()),
+        )
+        if getattr(self, "_qc_cache_key", None) == qc_key and getattr(self, "_qc_cache_val", None) is not None:
+            qc_summary = self._qc_cache_val
+        else:
+            qc_summary = summarize_project_qc(self.project)
+            self._qc_cache_key = qc_key
+            self._qc_cache_val = qc_summary
+
         return {
             "view": self.view,
             "is_dirty": self.is_dirty,
@@ -254,8 +267,8 @@ class StateBuilderMixin:
             },
             "rows": rows,
             "validation_issues": issues,
-            "qc_summary": summarize_project_qc(self.project),
-            "recent_files": get_recent_files(),
+            "qc_summary": qc_summary,
+            "recent_files": get_recent_files() if self.view == "start" else [],
             "app_version": APP_VERSION,
             "auto_check_updates": bool(cfg.get("auto_check_updates", True)),
             "update_status": self._updater.get_status(),

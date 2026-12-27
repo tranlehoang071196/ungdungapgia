@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import base64
 import copy
-import json
 import logging
 import mimetypes
 import re
@@ -613,13 +612,8 @@ class ScanAndPdfMixin:
 
     def _push_scan_status(self, msg: str) -> None:
         logger.info("Scan API: %s", msg)
-        if self._window is None:
-            return
-        try:
-            with self._status_js_lock:
-                self._window.evaluate_js(f"if (window.updateScanStatus) window.updateScanStatus({json.dumps(msg)});")
-        except Exception:
-            pass
+        if hasattr(self, "_record_scan_status"):
+            self._record_scan_status(msg)
 
     def _run_gemini_two_step_scan(
         self,

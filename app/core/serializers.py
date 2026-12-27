@@ -132,15 +132,14 @@ def load_project_from_file(file_path: Union[str, Path]) -> ProjectData:
     )
     return project_from_dict(data)
 
-def save_project_to_file(
-    proj: ProjectData,
+def save_project_dict_to_file(
+    data: Dict[str, Any],
     file_path: Union[str, Path],
     atomic: bool = True,
     compress: bool = True,
 ) -> None:
-    """Serialize a project as gzip-compressed compact JSON (.gpmb) using atomic writes."""
+    """Serialize an already-built project dict as gzip-compressed compact JSON (.gpmb)."""
     p = Path(file_path)
-    data = project_to_dict(proj)
     use_gzip = compress and p.suffix.lower() != ".json"
     if use_gzip:
         payload = gzip.compress(
@@ -167,3 +166,13 @@ def save_project_to_file(
     else:
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_bytes(payload)
+
+
+def save_project_to_file(
+    proj: ProjectData,
+    file_path: Union[str, Path],
+    atomic: bool = True,
+    compress: bool = True,
+) -> None:
+    """Serialize a project as gzip-compressed compact JSON (.gpmb) using atomic writes."""
+    save_project_dict_to_file(project_to_dict(proj), file_path, atomic=atomic, compress=compress)

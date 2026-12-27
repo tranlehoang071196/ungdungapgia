@@ -25,6 +25,16 @@ CATEGORY_LABELS: Dict[str, str] = {
 
 _PLACEHOLDER_OWNER_RE = re.compile(r"^h[ộo]\s*d[âa]n\s*(?:s[ốo]\s*)?\d*$", re.IGNORECASE)
 _GENERIC_ADDRESSES = {"tinh ha tinh", "ha tinh", ""}
+_PLAIN_NUMBER_RE = re.compile(r"^\s*[+-]?\d+(?:[.,]\d+)?\s*$")
+
+
+def _is_expr_invalid(expr: str) -> bool:
+    s = str(expr or "").strip()
+    if not s or _PLAIN_NUMBER_RE.match(s):
+        return False
+    return try_eval_expr(s) is None
+
+
 _LARGE_AMOUNT_THRESHOLD = 50_000_000_000  # 50 tỷ đồng
 
 
@@ -96,7 +106,7 @@ def _check_household_blocks(
         item_label = (blk.name or "").strip() or "(Dòng chưa đặt tên)"
 
         # Check invalid expressions on main block
-        if blk.qty_expr and try_eval_expr(blk.qty_expr) is None:
+        if blk.qty_expr and _is_expr_invalid(blk.qty_expr):
             issues.append(_make_issue(
                 rule_id="EXPR_INVALID_QTY",
                 severity="error",
@@ -111,7 +121,7 @@ def _check_household_blocks(
                 dismissed_set=dismissed_set,
             ))
 
-        if blk.price_expr and try_eval_expr(blk.price_expr) is None:
+        if blk.price_expr and _is_expr_invalid(blk.price_expr):
             issues.append(_make_issue(
                 rule_id="EXPR_INVALID_PRICE",
                 severity="error",
@@ -126,7 +136,7 @@ def _check_household_blocks(
                 dismissed_set=dismissed_set,
             ))
 
-        if blk.he_so_expr and try_eval_expr(blk.he_so_expr) is None:
+        if blk.he_so_expr and _is_expr_invalid(blk.he_so_expr):
             issues.append(_make_issue(
                 rule_id="EXPR_INVALID_HS",
                 severity="error",
@@ -252,7 +262,7 @@ def _check_household_blocks(
             adj_id = str(a_idx)
             adj_label = (adj.name or "").strip() or "(Điều chỉnh chưa đặt tên)"
 
-            if adj.qty_expr and try_eval_expr(adj.qty_expr) is None:
+            if adj.qty_expr and _is_expr_invalid(adj.qty_expr):
                 issues.append(_make_issue(
                     rule_id="EXPR_INVALID_QTY",
                     severity="error",

@@ -5,7 +5,6 @@ Reuses 100% of core/, data/, export/, and persistence/ with zero PySide6 depende
 from __future__ import annotations
 
 from collections import OrderedDict
-import json
 import threading
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -66,6 +65,14 @@ class WebViewBridge(
         self._scan_cancel_event: threading.Event = threading.Event()
         self._active_gemini_client: Optional[GeminiApiClient] = None
         self._status_js_lock = threading.Lock()
+        self._bg_events_lock = threading.Lock()
+        self._bg_events_seq: int = 0
+        self._bg_autosave_event: Optional[Dict[str, Any]] = None
+        self._bg_update_event: Optional[Dict[str, Any]] = None
+        self._bg_batch_event: Optional[Dict[str, Any]] = None
+        self._bg_scan_status: str = ""
+        self._qc_cache_key: Any = None
+        self._qc_cache_val: Optional[Dict[str, Any]] = None
         self._copied_block_dict: Optional[Dict[str, Any]] = None
         self._copied_adjs_list: List[Dict[str, Any]] = []
         self._last_backup_ts: float = 0.0
@@ -82,28 +89,40 @@ class WebViewBridge(
         self._updater.schedule_background_check(delay_sec=delay_sec)
 
     def _push_update_status(self, payload: Dict[str, Any]) -> None:
-        if self._window is None:
-            return
-        try:
-            js_payload = json.dumps(payload, ensure_ascii=False)
-            with self._status_js_lock:
-                self._window.evaluate_js(
-                    f"window.onUpdateStatus && window.onUpdateStatus({js_payload});"
-                )
-        except Exception:
-            pass
+        with self._bg_events_lock:
+            self._bg_update_event = dict(payload or {})
+            self._bg_events_seq += 1
 
     def _push_batch_queue_update(self, snapshot: Dict[str, Any]) -> None:
-        if self._window is None:
-            return
-        try:
-            js_payload = json.dumps(snapshot, ensure_ascii=False)
-            with self._status_js_lock:
-                self._window.evaluate_js(
-                    f"window.onBatchQueueUpdate && window.onBatchQueueUpdate({js_payload});"
-                )
-        except Exception:
-            pass
+        with self._bg_events_lock:
+            self._bg_batch_event = dict(snapshot or {})
+            self._bg_events_seq += 1
+
+    def _record_autosave_event(self, payload: Dict[str, Any]) -> None:
+        with self._bg_events_lock:
+            self._bg_autosave_event = dict(payload or {})
+            self._bg_events_seq += 1
+
+    def _record_scan_status(self, msg: str) -> None:
+        with self._bg_events_lock:
+            self._bg_scan_status = str(msg or "")
+            self._bg_events_seq += 1
+
+    def poll_background_events(self, last_seq: int = 0) -> Dict[str, Any]:
+        """Non-blocking poll from JS to pick up autosave/updater/batch/scan events without WinForms Invoke deadlocks."""
+        with self._bg_events_lock:
+            if int(last_seq or 0) == self._bg_events_seq:
+                return {"seq": self._bg_events_seq, "changed": False}
+            res: Dict[str, Any] = {
+                "seq": self._bg_events_seq,
+                "changed": True,
+                "autosave": self._bg_autosave_event,
+                "update_status": self._bg_update_event,
+                "batch_queue": self._bg_batch_event,
+                "scan_status": self._bg_scan_status,
+            }
+            self._bg_autosave_event = None
+            return res
 
     def _add_recent_file(self, path: Path, project_name: str) -> None:
         add_recent_file(path, project_name)

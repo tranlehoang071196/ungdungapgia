@@ -15,6 +15,7 @@ from core.serializers import (
     load_project_from_file,
     project_from_dict,
     project_to_dict,
+    save_project_dict_to_file,
     save_project_to_file,
 )
 from persistence.config_manager import remove_recent_file, save_user_config
@@ -79,6 +80,7 @@ class ProjectMixin:
         force: bool = False,
         snapshot: Optional[ProjectData] = None,
         target_file: Optional[Path] = None,
+        snapshot_dict: Optional[Dict[str, Any]] = None,
     ) -> None:
         proj_file = target_file or self.current_project_file
         if not proj_file:
@@ -92,7 +94,10 @@ class ProjectMixin:
             stem = re.sub(r"[^\w\-]+", "_", proj_file.stem).strip("_") or "project"
             ts = datetime.datetime.now().strftime("%Y%m%d_%H%M%S_%f")
             bpath = bdir / f"{stem}_{ts}.gpmb"
-            save_project_to_file(snapshot or self.project, bpath, atomic=True)
+            if snapshot_dict is not None:
+                save_project_dict_to_file(snapshot_dict, bpath, atomic=True)
+            else:
+                save_project_to_file(snapshot or self.project, bpath, atomic=True)
             self._last_backup_ts = now
             existing = sorted(bdir.glob(f"{stem}_*.*"), key=lambda p: p.stat().st_mtime)
             while len(existing) > 10:
@@ -118,9 +123,8 @@ class ProjectMixin:
                     logger.exception("Autosave snapshot failed")
                     return False
         try:
-            snapshot = project_from_dict(snap_dict)
-            save_project_to_file(snapshot, target, atomic=True)
-            self._create_rolling_backup(force=False, snapshot=snapshot, target_file=target)
+            save_project_dict_to_file(snap_dict, target, atomic=True)
+            self._create_rolling_backup(force=False, target_file=target, snapshot_dict=snap_dict)
             saved_ts = datetime.datetime.now().strftime("%H:%M:%S")
             notify_ui = False
             with self._autosave_lock:
@@ -129,19 +133,8 @@ class ProjectMixin:
                     self._pending_autosave_data = None
                     self.last_saved_time = saved_ts
                     notify_ui = True
-            if notify_ui and self._window is not None:
-                try:
-                    import json as _json
-                    js_payload = _json.dumps(
-                        {"file_name": target.name, "last_saved_time": saved_ts},
-                        ensure_ascii=False,
-                    )
-                    with self._status_js_lock:
-                        self._window.evaluate_js(
-                            f"window.onAutosaveCompleted && window.onAutosaveCompleted({js_payload});"
-                        )
-                except Exception:
-                    pass
+            if notify_ui and hasattr(self, "_record_autosave_event"):
+                self._record_autosave_event({"file_name": target.name, "last_saved_time": saved_ts})
             return True
         except Exception:
             logger.exception("Autosave failed")

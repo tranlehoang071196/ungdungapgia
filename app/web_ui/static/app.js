@@ -136,6 +136,36 @@ function applyState(st) {
   document.getElementById("footer-hh-words").textContent = `Bằng chữ: ${st.active_household.total_words}`;
 }
 
+/* ==================== BACKGROUND EVENT POLLER (ZERO WINFORMS INVOKE DEADLOCK) ==================== */
+let BG_EVENT_SEQ = 0;
+let BG_POLL_IN_FLIGHT = false;
+
+async function pollBackgroundEvents() {
+  if (BG_POLL_IN_FLIGHT || document.hidden || !api()) return;
+  BG_POLL_IN_FLIGHT = true;
+  try {
+    const res = await api().poll_background_events(BG_EVENT_SEQ);
+    if (!res || !res.changed) return;
+    BG_EVENT_SEQ = res.seq || BG_EVENT_SEQ;
+    if (res.autosave && typeof window.onAutosaveCompleted === "function") {
+      window.onAutosaveCompleted(res.autosave);
+    }
+    if (res.update_status && typeof window.onUpdateStatus === "function") {
+      window.onUpdateStatus(res.update_status);
+    }
+    if (res.batch_queue && typeof window.onBatchQueueUpdate === "function") {
+      window.onBatchQueueUpdate(res.batch_queue);
+    }
+    if (res.scan_status && typeof window.updateScanStatus === "function") {
+      window.updateScanStatus(res.scan_status);
+    }
+  } catch (_) {
+    // ignore transient poll errors during shutdown
+  } finally {
+    BG_POLL_IN_FLIGHT = false;
+  }
+}
+
 /* ==================== BOOTSTRAP ==================== */
 let APP_INITIALIZED = false;
 async function initApp() {
@@ -144,6 +174,7 @@ async function initApp() {
   const st = await api().get_initial_state();
   applyState(st);
   await refreshCatalog();
+  setInterval(pollBackgroundEvents, 1200);
 }
 
 window.addEventListener("pywebviewready", initApp);
