@@ -6,6 +6,7 @@ import threading
 from pathlib import Path
 from typing import Any, Dict, Optional
 
+from core.qc_checker import run_project_qc as _run_project_qc
 from export.export_excel import (
     create_compensation_excel,
     create_project_multi_sheet_excel,
@@ -143,3 +144,45 @@ class SettingsAndExportMixin:
         except (OSError, ValueError) as exc:
             logger.exception("Export Excel project failed")
             return {"cancelled": False, "error": f"Không thể xuất Excel toàn dự án: {exc}"}
+
+    # ------------------------------------------------------------------
+    # Project QC Checker (Soát lỗi toàn dự án)
+    # ------------------------------------------------------------------
+    def run_project_qc(self) -> Dict[str, Any]:
+        """Run quality control checks across all households in the active project."""
+        return _run_project_qc(self.project)
+
+    def set_qc_issue_dismissed(self, issue_key: str, dismissed: bool = True) -> Dict[str, Any]:
+        """Mark or unmark a specific QC issue key as acknowledged/dismissed."""
+        key = str(issue_key or "").strip()
+        if not key:
+            return {"ok": False, "error": "Thiếu mã cảnh báo."}
+        keys = [str(k) for k in (self.project.qc_dismissed_keys or []) if str(k).strip()]
+        changed = False
+        if dismissed:
+            if key not in keys:
+                keys.append(key)
+                changed = True
+        else:
+            if key in keys:
+                keys = [k for k in keys if k != key]
+                changed = True
+        if changed:
+            self.project.qc_dismissed_keys = keys
+            self._mark_dirty()
+        return {
+            "ok": True,
+            "qc": _run_project_qc(self.project),
+            "state": self._build_state(),
+        }
+
+    def clear_qc_dismissed(self) -> Dict[str, Any]:
+        """Restore all previously dismissed QC issues."""
+        if self.project.qc_dismissed_keys:
+            self.project.qc_dismissed_keys = []
+            self._mark_dirty()
+        return {
+            "ok": True,
+            "qc": _run_project_qc(self.project),
+            "state": self._build_state(),
+        }

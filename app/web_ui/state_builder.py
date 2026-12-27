@@ -19,6 +19,7 @@ from core.models import (
     is_sec_ii,
     is_sec_iii,
 )
+from core.qc_checker import summarize_project_qc
 from persistence.config_manager import get_recent_files, load_user_config
 from version import APP_VERSION
 
@@ -253,6 +254,7 @@ class StateBuilderMixin:
             },
             "rows": rows,
             "validation_issues": issues,
+            "qc_summary": summarize_project_qc(self.project),
             "recent_files": get_recent_files(),
             "app_version": APP_VERSION,
             "auto_check_updates": bool(cfg.get("auto_check_updates", True)),

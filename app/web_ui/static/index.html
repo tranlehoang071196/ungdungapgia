@@ -273,6 +273,11 @@
               <button class="btn btn-ghost btn-sm" id="btn-redo" onclick="doRedo()" title="Làm lại (Ctrl+Y)">
                 <svg class="ico" viewBox="0 0 24 24"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3L21 13"/></svg>
               </button>
+              <button id="btn-qc-checker" class="btn btn-secondary" onclick="openQcModal()" title="Kiểm tra &amp; cảnh báo sai sót toàn dự án">
+                <svg class="ico" viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+                Soát lỗi
+                <span id="qc-badge" class="qc-badge hidden">0</span>
+              </button>
               <button class="btn btn-ghost" onclick="openPreviewModal()">
                 <svg class="ico" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                 Xem trước
@@ -619,14 +624,21 @@
               <div class="segmented">
                 <button id="scan-tab-paste" class="active" onclick="switchScanTab('paste')">Dán kết quả Gemini Web</button>
                 <button id="scan-tab-api" onclick="switchScanTab('api')">Quét trực tiếp PDF/Ảnh (API)</button>
+                <button id="scan-tab-batch" onclick="switchScanTab('batch')">Quét hàng loạt <span id="scan-tab-batch-badge" class="bq-tab-badge hidden">0</span></button>
               </div>
-              <div style="display:flex;align-items:center;gap:6px">
+              <div id="scan-target-wrap" style="display:flex;align-items:center;gap:6px">
                 <label style="font-size:12px;font-weight:600">Đưa vào:</label>
                 <select id="scan-target-mode" class="input" style="width:155px;height:28px">
                   <option value="current">Hộ đang chọn</option>
                   <option value="new">Tạo thành hộ mới</option>
                 </select>
               </div>
+            </div>
+
+            <!-- Batch Review Context Banner -->
+            <div id="batch-review-banner" class="bq-review-banner hidden">
+              <span id="batch-review-banner-title">Đang duyệt hộ từ hàng đợi</span>
+              <button class="btn btn-secondary btn-sm" type="button" onclick="returnToBatchQueueTab()">← Quay lại hàng đợi</button>
             </div>
 
             <!-- Tab 1: Paste -->
@@ -647,7 +659,35 @@
               <button id="btn-cancel-api-scan" class="btn btn-tonal-warning btn-sm hidden" onclick="cancelApiScan()">Dừng / Hủy</button>
             </div>
 
-            <div class="scan-subbar">
+            <!-- Tab 3: Batch Scan Queue (Multi-household) -->
+            <div id="scan-pane-batch" class="hidden bq-pane">
+              <div class="bq-toolbar">
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                  <button class="btn btn-secondary btn-sm" type="button" onclick="pickBatchScanFiles()">+ Chọn nhiều file PDF/Ảnh…</button>
+                  <button id="btn-batch-start" class="btn btn-primary btn-sm" type="button" onclick="startBatchScan()" disabled>▶ Bắt đầu quét</button>
+                  <button id="btn-batch-stop" class="btn btn-tonal-warning btn-sm hidden" type="button" onclick="stopBatchScan()">⏹ Tạm dừng</button>
+                  <button id="btn-batch-retry" class="btn btn-secondary btn-sm hidden" type="button" onclick="retryBatchScanFailed()">↻ Quét lại mục lỗi</button>
+                  <button id="btn-batch-clear-done" class="btn btn-ghost btn-sm hidden" type="button" onclick="clearBatchCompleted()">Dọn mục đã áp</button>
+                </div>
+                <span id="batch-summary-text" class="bq-summary-text">0 file</span>
+              </div>
+              <div class="table-wrap" style="flex:1;min-height:0">
+                <table class="grid-table">
+                  <thead>
+                    <tr>
+                      <th class="c-center" style="width:36px">#</th>
+                      <th style="min-width:210px">Chủ hộ / Tệp biên bản</th>
+                      <th style="min-width:220px">Trạng thái &amp; Tiến độ</th>
+                      <th class="c-center" style="width:115px">Kết quả</th>
+                      <th class="c-right" style="width:128px">Thao tác</th>
+                    </tr>
+                  </thead>
+                  <tbody id="batch-queue-body"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div id="scan-subbar" class="scan-subbar">
               <div id="scan-status" style="font-size:12px;font-weight:600;color:var(--primary);min-width:0" class="truncate"></div>
               <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
                 <div class="segmented" style="height:26px">
@@ -658,7 +698,7 @@
               </div>
             </div>
 
-            <div class="table-wrap" style="flex:1;min-height:0">
+            <div id="scan-review-table-wrap" class="table-wrap" style="flex:1;min-height:0">
               <table class="grid-table scan-grid-table">
                 <thead>
                   <tr>
@@ -768,7 +808,7 @@
       </div>
       <div class="modal-footer">
         <button class="btn btn-secondary" onclick="closeModal('modal-scan')">Đóng</button>
-        <button class="btn btn-primary" onclick="importScanResults()">Áp dụng vào bảng tính</button>
+        <button id="btn-import-scan-results" class="btn btn-primary" onclick="importScanResults()">Áp dụng vào bảng tính</button>
       </div>
     </div>
   </div>
@@ -801,6 +841,72 @@
       <div class="modal-footer">
         <button class="btn btn-secondary" onclick="closeModal('modal-update-notes')">Để sau</button>
         <button class="btn btn-primary" onclick="restartToUpdate()">🔄 Khởi động lại để cập nhật</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: PROJECT QC CHECKER ==================== -->
+  <div id="modal-qc" class="modal-backdrop hidden">
+    <div class="modal" style="max-width:860px;width:92vw">
+      <div class="modal-header">
+        <div>
+          <h3 style="margin:0">Kiểm tra &amp; Cảnh báo sai sót toàn dự án</h3>
+          <div class="qc-summary-bar">
+            <span id="qc-cnt-err" class="qc-pill err">0 lỗi đỏ</span>
+            <span id="qc-cnt-warn" class="qc-pill warn">0 cảnh báo</span>
+            <span id="qc-cnt-dis" class="qc-pill muted">0 đã bỏ qua</span>
+            <span id="qc-cnt-hh" class="qc-pill muted">0 hộ đã rà soát</span>
+          </div>
+        </div>
+        <button class="btn-danger-ghost" onclick="QC_PENDING_EXPORT_FN=null;closeModal('modal-qc')">✕</button>
+      </div>
+      <div class="modal-body" style="padding:12px 16px;display:flex;flex-direction:column;gap:10px;max-height:70vh">
+        <div id="qc-pre-export-banner" class="qc-pre-export-banner hidden">
+          <span id="qc-pre-export-msg">Phát hiện lỗi đỏ cần kiểm tra trước khi xuất Excel.</span>
+        </div>
+        <div class="qc-filter-bar">
+          <select id="qc-filter-sev" class="input" style="width:150px;height:30px;font-size:12px" onchange="setQcSeverityFilter(this.value)">
+            <option value="active">Đang mở (Lỗi + CB)</option>
+            <option value="error">Chỉ lỗi đỏ</option>
+            <option value="warning">Chỉ cảnh báo vàng</option>
+            <option value="dismissed">Đã bỏ qua</option>
+          </select>
+          <select id="qc-filter-cat" class="input" style="width:185px;height:30px;font-size:12px" onchange="setQcCategoryFilter(this.value)">
+            <option value="all">Tất cả nhóm quy tắc</option>
+            <option value="admin">Hành chính &amp; Trùng lặp</option>
+            <option value="pricing">Khối lượng &amp; Đơn giá</option>
+            <option value="rules">Nghiệp vụ QĐ 99/46</option>
+          </select>
+          <select id="qc-filter-hh" class="input" style="flex:1;min-width:160px;height:30px;font-size:12px" onchange="setQcHouseholdFilter(this.value)">
+            <option value="all">Tất cả hộ</option>
+          </select>
+          <button id="btn-qc-restore-all" class="btn btn-ghost btn-sm hidden" type="button" onclick="clearAllQcDismissed()">Khôi phục bỏ qua</button>
+          <button class="btn btn-secondary btn-sm" type="button" onclick="refreshQcReport()">↻ Quét lại</button>
+        </div>
+        <div id="qc-issue-list" class="qc-list"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" type="button" onclick="QC_PENDING_EXPORT_FN=null;closeModal('modal-qc')">Đóng</button>
+        <button id="btn-qc-proceed-export" class="btn btn-primary hidden" type="button" onclick="proceedQcPendingExport()">Vẫn xuất Excel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: BATCH OWNER CONFLICT ==================== -->
+  <div id="modal-batch-conflict" class="modal-backdrop hidden">
+    <div class="modal" style="max-width:480px">
+      <div class="modal-header">
+        <h3>Trùng tên chủ hộ trong dự án</h3>
+        <button class="btn-danger-ghost" onclick="closeModal('modal-batch-conflict')">✕</button>
+      </div>
+      <div class="modal-body">
+        <p id="batch-conflict-msg" style="margin:0;font-size:13px;line-height:1.5;color:var(--on-surface)"></p>
+      </div>
+      <div class="modal-footer" style="flex-wrap:wrap;gap:6px">
+        <button class="btn btn-ghost" type="button" onclick="closeModal('modal-batch-conflict')">Hủy</button>
+        <button class="btn btn-secondary" type="button" onclick="resolveBatchConflictChoice('append')">Thêm nối tiếp vào hộ cũ</button>
+        <button class="btn btn-tonal-warning" type="button" onclick="resolveBatchConflictChoice('overwrite')">Ghi đè hộ cũ</button>
+        <button class="btn btn-primary" type="button" onclick="resolveBatchConflictChoice('new')">Tạo hộ mới</button>
       </div>
     </div>
   </div>
@@ -850,7 +956,9 @@
   <script src="js/catalog_inspector.js"></script>
   <script src="js/pdf_viewer.js"></script>
   <script src="js/scan_modal.js"></script>
+  <script src="js/batch_scan.js"></script>
   <script src="js/modals_export.js"></script>
+  <script src="js/qc_checker.js"></script>
   <script src="js/shortcuts.js"></script>
   <script src="app.js"></script>
 </body>

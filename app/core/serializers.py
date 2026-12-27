@@ -63,7 +63,8 @@ def project_to_dict(proj: ProjectData) -> Dict[str, Any]:
         "lanh_dao_phong": proj.lanh_dao_phong,
         "giam_doc": proj.giam_doc,
         "active_household_id": proj.active_household_id,
-        "households": [hh.to_dict() for hh in proj.households]
+        "households": [hh.to_dict() for hh in proj.households],
+        "qc_dismissed_keys": list(proj.qc_dismissed_keys),
     }
 
 def project_from_dict(data: Dict[str, Any]) -> ProjectData:
@@ -105,7 +106,8 @@ def project_from_dict(data: Dict[str, Any]) -> ProjectData:
         lanh_dao_phong=_text_field(data, "lanh_dao_phong", "Nguyễn Chí Công"),
         giam_doc=_text_field(data, "giam_doc", "Thân Viết Văn"),
         active_household_id=active_id,
-        households=hhs
+        households=hhs,
+        qc_dismissed_keys=_text_list(data, "qc_dismissed_keys"),
     )
     project.sync_pricing_mode()
     return project

@@ -116,6 +116,7 @@ function applyState(st) {
   renderTable(st.rows || []);
   if (tableWrap) tableWrap.scrollTop = prevScroll;
   renderValidation(st.validation_issues || []);
+  if (typeof renderQcBadge === "function") renderQcBadge(st.qc_summary);
   syncSelectionAndPanels(st);
 
   // Footer

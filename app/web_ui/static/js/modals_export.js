@@ -220,7 +220,7 @@ async function removeNgoaiMoc(secCode) {
 }
 
 /* ==================== EXPORT & PREVIEW ==================== */
-async function exportSingleExcel() {
+async function _doExportSingleExcel() {
   try {
     await flushHouseholdMetaIfNeeded();
     const res = await api().export_excel_single(null);
@@ -237,7 +237,16 @@ async function exportSingleExcel() {
   }
 }
 
-async function exportProjectExcel() {
+async function exportSingleExcel() {
+  await flushHouseholdMetaIfNeeded();
+  if (typeof gateExportWithQc === "function") {
+    await gateExportWithQc("single", _doExportSingleExcel);
+  } else {
+    await _doExportSingleExcel();
+  }
+}
+
+async function _doExportProjectExcel() {
   try {
     await flushHouseholdMetaIfNeeded();
     const res = await api().export_excel_project(null);
@@ -251,6 +260,15 @@ async function exportProjectExcel() {
     }
   } catch (e) {
     showToast("Lỗi xuất Excel toàn dự án: " + e, 4500);
+  }
+}
+
+async function exportProjectExcel() {
+  await flushHouseholdMetaIfNeeded();
+  if (typeof gateExportWithQc === "function") {
+    await gateExportWithQc("project", _doExportProjectExcel);
+  } else {
+    await _doExportProjectExcel();
   }
 }
 

@@ -1,9 +1,10 @@
 /* AI Scan BBKD modal: web paste, API scan, review table, direct pricing drawer & inspector */
 
-function _updateScanSplitLayout(isPasteTab) {
+function _updateScanSplitLayout(isPasteOrBatch) {
   const split = document.getElementById("scan-split");
   if (!split) return;
-  const hidePdf = isPasteTab && !(PDF_TOTAL_PAGES > 0);
+  const isBatch = document.getElementById("scan-tab-batch")?.classList.contains("active");
+  const hidePdf = isBatch || (isPasteOrBatch && !(PDF_TOTAL_PAGES > 0));
   split.classList.toggle("no-pdf", hidePdf);
 }
 
@@ -11,15 +12,29 @@ function openScanModal() {
   const isPaste = document.getElementById("scan-tab-paste")?.classList.contains("active");
   _updateScanSplitLayout(!!isPaste);
   openModal("modal-scan");
+  if (typeof loadBatchQueueState === "function") loadBatchQueueState();
 }
 
 function switchScanTab(tab) {
   const isPaste = tab === "paste";
-  document.getElementById("scan-tab-paste").classList.toggle("active", isPaste);
-  document.getElementById("scan-tab-api").classList.toggle("active", !isPaste);
-  document.getElementById("scan-pane-paste").classList.toggle("hidden", !isPaste);
-  document.getElementById("scan-pane-api").classList.toggle("hidden", isPaste);
-  _updateScanSplitLayout(isPaste);
+  const isApi = tab === "api";
+  const isBatch = tab === "batch";
+  document.getElementById("scan-tab-paste")?.classList.toggle("active", isPaste);
+  document.getElementById("scan-tab-api")?.classList.toggle("active", isApi);
+  document.getElementById("scan-tab-batch")?.classList.toggle("active", isBatch);
+  document.getElementById("scan-pane-paste")?.classList.toggle("hidden", !isPaste);
+  document.getElementById("scan-pane-api")?.classList.toggle("hidden", !isApi);
+  document.getElementById("scan-pane-batch")?.classList.toggle("hidden", !isBatch);
+
+  document.getElementById("scan-subbar")?.classList.toggle("hidden", isBatch);
+  document.getElementById("scan-review-table-wrap")?.classList.toggle("hidden", isBatch);
+  document.getElementById("scan-target-wrap")?.classList.toggle("hidden", isBatch);
+  document.getElementById("btn-import-scan-results")?.classList.toggle("hidden", isBatch);
+  if (isBatch) {
+    document.getElementById("scan-direct-editor")?.classList.add("hidden");
+    if (typeof loadBatchQueueState === "function") loadBatchQueueState();
+  }
+  _updateScanSplitLayout(isPaste || isBatch);
 }
 
 function toggleScanPasteBox(forceShow = null) {
@@ -487,15 +502,29 @@ async function importScanResults() {
   const indices = SCAN_ROWS.filter((r) => r.checked).map((r) => r.idx);
   if (!indices.length) { showToast("Chưa chọn hạng mục nào để đưa vào bảng"); return; }
   const mode = document.getElementById("scan-target-mode").value;
-  const st = await api().import_scan_results(indices, mode);
-  closeModal("modal-scan");
-  applyState(st);
-  if (st && st.active_household && st.active_household.source_pdf_path) {
-    const pane = document.getElementById("right-pane");
-    if (pane && pane.classList.contains("hidden")) toggleRightPane();
-    switchRightTab("pdf");
-    showToast(`Đã nhập ${indices.length} hạng mục — bấm từng dòng trên bảng để soi PDF song song!`);
+
+  // Check duplicate owner conflict when creating a new household or applying a batch item
+  if (mode === "new" || (typeof ACTIVE_BATCH_ITEM_ID === "string" && ACTIVE_BATCH_ITEM_ID)) {
+    const chk = await api().check_scan_owner_conflict(null);
+    if (chk && chk.conflict && chk.existing_household) {
+      const ex = chk.existing_household;
+      PENDING_CONFLICT_INDICES = indices;
+      PENDING_CONFLICT_HH_ID = ex.id;
+      const msgEl = document.getElementById("batch-conflict-msg");
+      if (msgEl) {
+        msgEl.innerHTML = `Trong dự án đã có hộ <strong>#${ex.index} — ${esc(ex.owner_name)}</strong> (${ex.block_count} hạng mục). Bạn muốn xử lý hộ vừa quét như thế nào?`;
+      }
+      openModal("modal-batch-conflict");
+      return;
+    }
+  }
+
+  if (typeof executeScanImport === "function") {
+    await executeScanImport(indices, mode, "");
   } else {
+    const st = await api().import_scan_results(indices, mode);
+    closeModal("modal-scan");
+    applyState(st);
     showToast(`Đã nhập ${indices.length} hạng mục vào bảng tính`);
   }
 }

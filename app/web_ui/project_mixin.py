@@ -35,6 +35,8 @@ class ProjectMixin:
     def on_window_closing(self) -> bool:
         """Flush pending autosave or confirm closing when there are unsaved changes."""
         self._cancel_autosave()
+        if hasattr(self, "_batch_queue"):
+            self._batch_queue.stop()
         if self.is_dirty and self.current_project_file:
             self._do_autosave()
             return True
@@ -164,6 +166,8 @@ class ProjectMixin:
         self._undo_stack.clear()
         self._redo_stack.clear()
         self.view = "workspace"
+        if hasattr(self, "_batch_queue"):
+            self._batch_queue.set_project(None)
         return self._build_state()
 
     def open_project(self, file_path: Optional[str] = None) -> Dict[str, Any]:
@@ -209,6 +213,8 @@ class ProjectMixin:
         self._redo_stack.clear()
         self.view = "workspace"
         self._add_recent_file(p, self.project.ten_du_an)
+        if hasattr(self, "_batch_queue"):
+            self._batch_queue.set_project(p)
         return {"cancelled": False, "state": self._build_state()}
 
     def remove_recent(self, file_path: str) -> Dict[str, Any]:

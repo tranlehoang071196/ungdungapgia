@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from core.auto_matcher import MatchResult, synthesize_combined_item_name
+from core.batch_scan_queue import BatchScanQueueManager
 from core.gemini_client import GeminiApiClient
 from core.matching.post_processors import append_display_suffixes
 from core.models import AdjustmentItem, Household, MainItemBlock, ProjectData, is_sec_ii
@@ -59,6 +60,7 @@ class WebViewBridge(
         self._last_scan_results: List[MatchResult] = []
         self._last_scan_general_info: Dict[str, Any] = {}
         self._last_scan_file_path: Optional[Path] = None
+        self._active_batch_item_id: str = ""
         self._scan_page_cache: OrderedDict[Tuple[str, int, int], str] = OrderedDict()
         self._pdf_page_count_cache: Dict[Tuple[str, int], int] = {}
         self._scan_cancel_event: threading.Event = threading.Event()
@@ -68,6 +70,10 @@ class WebViewBridge(
         self._copied_adjs_list: List[Dict[str, Any]] = []
         self._last_backup_ts: float = 0.0
         self._updater = UpdateManager(on_status_change=self._push_update_status)
+        self._batch_queue = BatchScanQueueManager(
+            scan_fn=self._scan_single_file_for_batch,
+            on_update=self._push_batch_queue_update,
+        )
 
     def attach_window(self, window: Any) -> None:
         self._window = window
@@ -83,6 +89,18 @@ class WebViewBridge(
             with self._status_js_lock:
                 self._window.evaluate_js(
                     f"window.onUpdateStatus && window.onUpdateStatus({js_payload});"
+                )
+        except Exception:
+            pass
+
+    def _push_batch_queue_update(self, snapshot: Dict[str, Any]) -> None:
+        if self._window is None:
+            return
+        try:
+            js_payload = json.dumps(snapshot, ensure_ascii=False)
+            with self._status_js_lock:
+                self._window.evaluate_js(
+                    f"window.onBatchQueueUpdate && window.onBatchQueueUpdate({js_payload});"
                 )
         except Exception:
             pass

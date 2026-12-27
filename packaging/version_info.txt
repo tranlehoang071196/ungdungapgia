@@ -1,8 +1,8 @@
 # UTF-8
 VSVersionInfo(
   ffi=FixedFileInfo(
-    filevers=(1, 0, 0, 0),
-    prodvers=(1, 0, 0, 0),
+    filevers=(1, 1, 0, 0),
+    prodvers=(1, 1, 0, 0),
     mask=0x3F,
     flags=0x0,
     OS=0x40004,
@@ -18,12 +18,12 @@ VSVersionInfo(
           [
             StringStruct("CompanyName", "ApGia GPMB Ha Tinh"),
             StringStruct("FileDescription", "Ung dung Ap gia Boi thuong GPMB Ha Tinh 2026"),
-            StringStruct("FileVersion", "1.0.0.0"),
+            StringStruct("FileVersion", "1.1.0.0"),
             StringStruct("InternalName", "Ap_Gia_2026_HaTinh"),
             StringStruct("LegalCopyright", "Copyright (C) 2026 ApGia GPMB Ha Tinh"),
             StringStruct("OriginalFilename", "Ap_Gia_2026_HaTinh.exe"),
             StringStruct("ProductName", "Ung dung Ap gia Boi thuong GPMB Ha Tinh"),
-            StringStruct("ProductVersion", "1.0.0.0"),
+            StringStruct("ProductVersion", "1.1.0.0"),
           ],
         )
       ]

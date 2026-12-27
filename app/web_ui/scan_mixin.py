@@ -17,6 +17,7 @@ from core.auto_matcher import (
     MatchResult,
     compute_catalog_adjustment_value,
 )
+from core.batch_scan_queue import deserialize_match_results
 from core.calculator import (
     format_coefficient,
     format_currency,
@@ -620,68 +621,202 @@ class ScanAndPdfMixin:
         except Exception:
             pass
 
-    def scan_bbkd_api(self, file_path: str) -> Dict[str, Any]:
+    def _run_gemini_two_step_scan(
+        self,
+        file_path: Path,
+        on_status: Any,
+        cancel_event: Any,
+    ):
         cfg = load_user_config()
         ordered_keys = get_ordered_gemini_api_keys(cfg)
         if not ordered_keys:
-            return {"error": "Chưa cấu hình Gemini API Key trong mục Cài đặt."}
+            raise RuntimeError("Chưa cấu hình Gemini API Key trong mục Cài đặt.")
+        with GeminiApiClient(
+            api_key=ordered_keys[0],
+            api_keys=ordered_keys,
+            model=str(cfg.get("gemini_model") or "gemini-3.5-flash-lite"),
+            enable_fallback=bool(cfg.get("gemini_fallback", True)),
+            usd_vnd_rate=float(cfg.get("usd_vnd_rate", 25500) or 25500),
+        ) as client:
+            self._active_gemini_client = client
+            try:
+                step1_data, u1 = client.extract_bbkd_from_file(
+                    file_path, self.repo, on_status=on_status, cancel_event=cancel_event
+                )
+                on_status("Đang đối soát danh mục & kiểm tra điều chỉnh tăng/giảm…")
+                general_info, results = build_results_from_step1(
+                    step1_data,
+                    self.repo,
+                    default_he_so_nha=self.project.he_so_nha_mac_dinh,
+                    pricing_mode=self.project.pricing_mode,
+                )
+                u2_vnd = 0.0
+                try:
+                    adj_map, u2 = client.select_adjustments_batch(
+                        results, self.repo, on_status=on_status, cancel_event=cancel_event
+                    )
+                    u2_vnd = float(u2.vnd or 0.0)
+                    apply_step2_adjustments(results, adj_map, self.repo, pricing_mode=self.project.pricing_mode)
+                except GeminiCancelledError:
+                    raise
+                except Exception:
+                    logger.warning("Step 2 adjustments skipped", exc_info=True)
+                    from core.matching.post_processors import sanitize_step2_adjustments
+                    sanitize_step2_adjustments(results, self.repo, pricing_mode=self.project.pricing_mode)
+                    on_status("Google đang quá tải ở bước xét tăng/giảm — giữ nguyên kết quả Bước 1…")
+                return general_info, results, int(round(u1.vnd + u2_vnd))
+            finally:
+                self._active_gemini_client = None
+
+    def _scan_single_file_for_batch(self, file_path: Path, on_status: Any, cancel_event: Any):
+        return self._run_gemini_two_step_scan(file_path, on_status=on_status, cancel_event=cancel_event)
+
+    def scan_bbkd_api(self, file_path: str) -> Dict[str, Any]:
         p = Path(file_path)
         self._last_scan_file_path = p
+        self._active_batch_item_id = ""
         self._scan_page_cache.clear()
         self._scan_cancel_event.clear()
 
         try:
-            with GeminiApiClient(
-                api_key=ordered_keys[0],
-                api_keys=ordered_keys,
-                model=str(cfg.get("gemini_model") or "gemini-3.5-flash-lite"),
-                enable_fallback=bool(cfg.get("gemini_fallback", True)),
-                usd_vnd_rate=float(cfg.get("usd_vnd_rate", 25500) or 25500),
-            ) as client:
-                self._active_gemini_client = client
-                try:
-                    step1_data, u1 = client.extract_bbkd_from_file(
-                        p, self.repo, on_status=self._push_scan_status, cancel_event=self._scan_cancel_event
-                    )
-                    self._push_scan_status("Đang đối soát danh mục & kiểm tra điều chỉnh tăng/giảm…")
-                    general_info, results = build_results_from_step1(
-                        step1_data,
-                        self.repo,
-                        default_he_so_nha=self.project.he_so_nha_mac_dinh,
-                        pricing_mode=self.project.pricing_mode,
-                    )
-                    u2_vnd = 0.0
-                    try:
-                        adj_map, u2 = client.select_adjustments_batch(
-                            results, self.repo, on_status=self._push_scan_status, cancel_event=self._scan_cancel_event
-                        )
-                        u2_vnd = float(u2.vnd or 0.0)
-                        apply_step2_adjustments(results, adj_map, self.repo, pricing_mode=self.project.pricing_mode)
-                    except GeminiCancelledError:
-                        raise
-                    except Exception:
-                        logger.warning("Step 2 adjustments skipped", exc_info=True)
-                        from core.matching.post_processors import sanitize_step2_adjustments
-                        sanitize_step2_adjustments(results, self.repo, pricing_mode=self.project.pricing_mode)
-                        self._push_scan_status("Google đang quá tải ở bước xét tăng/giảm — giữ nguyên kết quả Bước 1…")
-                    data = self._serialize_scan_results(general_info, results)
-                    data["usage_vnd"] = int(round(u1.vnd + u2_vnd))
-                    data["total_pages"] = self._get_scan_file_page_count(p)
-                    return data
-                finally:
-                    self._active_gemini_client = None
+            general_info, results, usage_vnd = self._run_gemini_two_step_scan(
+                p, on_status=self._push_scan_status, cancel_event=self._scan_cancel_event
+            )
+            data = self._serialize_scan_results(general_info, results)
+            data["usage_vnd"] = usage_vnd
+            data["total_pages"] = self._get_scan_file_page_count(p)
+            return data
         except GeminiCancelledError as exc:
             return {"error": str(exc), "cancelled": True}
         except Exception as exc:
             logger.exception("Scan API failed")
             return {"error": str(exc)}
 
-    def import_scan_results(self, selected_indices: List[int], target_mode: str = "current") -> Dict[str, Any]:
+    # ------------------------------------------------------------------
+    # Batch Scan Queue (Quét hàng loạt nhiều hộ chạy nền + checkpoint)
+    # ------------------------------------------------------------------
+    def get_batch_queue_state(self) -> Dict[str, Any]:
+        return self._batch_queue.set_project(self.current_project_file)
+
+    def pick_batch_scan_files(self) -> Dict[str, Any]:
+        if self._window is None:
+            return {"cancelled": True, "queue": self._batch_queue.get_snapshot()}
+        import webview
+        res = self._window.create_file_dialog(
+            webview.FileDialog.OPEN,
+            allow_multiple=True,
+            file_types=("Biên bản kiểm đếm (*.pdf;*.png;*.jpg;*.jpeg)", "Tất cả file (*.*)"),
+        )
+        if not res:
+            return {"cancelled": True, "queue": self._batch_queue.get_snapshot()}
+        paths = [str(p) for p in (res if isinstance(res, (list, tuple)) else [res]) if p]
+        self._batch_queue.set_project(self.current_project_file)
+        snap = self._batch_queue.add_files(paths)
+        return {"cancelled": False, "queue": snap}
+
+    def add_batch_scan_files(self, file_paths: List[str]) -> Dict[str, Any]:
+        self._batch_queue.set_project(self.current_project_file)
+        return self._batch_queue.add_files(file_paths)
+
+    def start_batch_scan(self) -> Dict[str, Any]:
+        cfg = load_user_config()
+        if not get_ordered_gemini_api_keys(cfg):
+            return {"ok": False, "error": "Chưa cấu hình Gemini API Key trong mục Cài đặt.", "queue": self._batch_queue.get_snapshot()}
+        self._batch_queue.set_project(self.current_project_file)
+        snap = self._batch_queue.start()
+        return {"ok": True, "queue": snap}
+
+    def stop_batch_scan(self) -> Dict[str, Any]:
+        snap = self._batch_queue.stop()
+        client = self._active_gemini_client
+        if client is not None:
+            try:
+                client.abort()
+            except Exception:
+                pass
+        return {"ok": True, "queue": snap}
+
+    def retry_batch_scan_failed(self) -> Dict[str, Any]:
+        cfg = load_user_config()
+        if not get_ordered_gemini_api_keys(cfg):
+            return {"ok": False, "error": "Chưa cấu hình Gemini API Key trong mục Cài đặt.", "queue": self._batch_queue.get_snapshot()}
+        snap = self._batch_queue.retry_failed()
+        return {"ok": True, "queue": snap}
+
+    def remove_batch_scan_item(self, item_id: str) -> Dict[str, Any]:
+        return self._batch_queue.remove_item(item_id)
+
+    def clear_batch_scan_completed(self) -> Dict[str, Any]:
+        return self._batch_queue.clear_completed()
+
+    def clear_batch_scan_all(self) -> Dict[str, Any]:
+        return self._batch_queue.clear_all()
+
+    def open_batch_item_for_review(self, item_id: str) -> Dict[str, Any]:
+        """Load a completed batch queue item into the main scan review table + PDF viewer."""
+        item = self._batch_queue.get_item(item_id)
+        if item is None:
+            return {"error": "Không tìm thấy mục trong hàng đợi."}
+        if item.status not in ("ready", "applied"):
+            return {"error": "Mục này chưa quét xong để duyệt."}
+        results = deserialize_match_results(
+            item.results_data,
+            default_house_coefficient=self.project.he_so_nha_mac_dinh,
+        )
+        p = Path(item.file_path)
+        self._last_scan_file_path = p if p.exists() else None
+        self._active_batch_item_id = item.item_id
+        self._scan_page_cache.clear()
+        data = self._serialize_scan_results(item.general_info, results)
+        data["batch_item_id"] = item.item_id
+        data["owner_name"] = item.owner_name
+        data["file_path"] = item.file_path
+        data["file_name"] = item.file_name
+        data["total_pages"] = self._get_scan_file_page_count(p) if p.exists() else 0
+        return data
+
+    def check_scan_owner_conflict(self, owner_name: Optional[str] = None) -> Dict[str, Any]:
+        """Check whether the scanned owner_name matches an existing household in the project."""
+        import unicodedata
+
+        def _norm(s: str) -> str:
+            raw = str(s or "").strip()
+            n = unicodedata.normalize("NFD", raw)
+            out = "".join(c for c in n if unicodedata.category(c) != "Mn").replace("đ", "d").replace("Đ", "D")
+            return re.sub(r"\s+", " ", out).strip().lower()
+
+        raw_name = str(owner_name if owner_name is not None else (self._last_scan_general_info.get("chu_ho") or "")).strip()
+        if not raw_name or re.match(r"^h[ộo]\s*d[âa]n\s*(?:s[ốo]\s*)?\d*$", raw_name, re.IGNORECASE):
+            return {"conflict": False, "owner_name": raw_name}
+        target_norm = _norm(raw_name)
+        for idx, hh in enumerate(self.project.households, 1):
+            if _norm(hh.owner_name) == target_norm:
+                return {
+                    "conflict": True,
+                    "owner_name": raw_name,
+                    "existing_household": {
+                        "id": hh.id,
+                        "index": idx,
+                        "owner_name": hh.owner_name,
+                        "block_count": len(hh.blocks),
+                    },
+                }
+        return {"conflict": False, "owner_name": raw_name}
+
+    def import_scan_results(
+        self,
+        selected_indices: List[int],
+        target_mode: str = "current",
+        target_household_id: str = "",
+        batch_item_id: str = "",
+    ) -> Dict[str, Any]:
         if not self._last_scan_results or not selected_indices:
             return self._build_state()
         self._push_undo()
         info = self._last_scan_general_info
-        if target_mode == "new":
+        mode = str(target_mode or "current").strip().lower()
+
+        if mode == "new":
             hh = Household(
                 owner_name=str(info.get("chu_ho") or f"Hộ dân số {len(self.project.households) + 1}").strip(),
                 owner_cccd=str(info.get("cccd") or "").strip(),
@@ -692,6 +827,17 @@ class ScanAndPdfMixin:
             )
             self.project.households.append(hh)
             self.project.active_household_id = hh.id
+        elif mode in ("overwrite", "append") and target_household_id:
+            hh = next((h for h in self.project.households if h.id == target_household_id), self.active_hh)
+            self.project.active_household_id = hh.id
+            if mode == "overwrite":
+                hh.blocks = []
+            if info.get("cccd") and not hh.owner_cccd:
+                hh.owner_cccd = str(info["cccd"]).strip()
+            if info.get("dia_chi") and (not hh.owner_address or hh.owner_address == "Tỉnh Hà Tĩnh"):
+                hh.owner_address = str(info["dia_chi"]).strip()
+            if info.get("so_dien_thoai") and not hh.owner_phone:
+                hh.owner_phone = str(info["so_dien_thoai"]).strip()
         else:
             hh = self.active_hh
             if info.get("chu_ho") and (not hh.owner_name or hh.owner_name.startswith("Hộ dân số")):
@@ -718,6 +864,16 @@ class ScanAndPdfMixin:
                     blk.source_y_top = res.source_y_top
                     blk.source_y_bottom = res.source_y_bottom
                     hh.blocks.append(blk)
+
+        active_bid = str(batch_item_id or self._active_batch_item_id or "").strip()
+        if active_bid:
+            self._batch_queue.mark_applied(
+                active_bid,
+                household_id=hh.id,
+                household_name=hh.owner_name or "Hộ dân",
+                updated_results=self._last_scan_results,
+            )
+            self._active_batch_item_id = ""
 
         self._mark_dirty()
         return self._build_state()

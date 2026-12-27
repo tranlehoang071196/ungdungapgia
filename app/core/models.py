@@ -687,6 +687,7 @@ class ProjectData:
     giam_doc: str = "Thân Viết Văn"
     active_household_id: str = ""
     households: List[Household] = field(default_factory=list)
+    qc_dismissed_keys: List[str] = field(default_factory=list)
 
     def sync_pricing_mode(self, refresh_names: bool = False):
         synthesize_fn = None
@@ -755,5 +756,6 @@ class ProjectData:
             "lanh_dao_phong": self.lanh_dao_phong,
             "giam_doc": self.giam_doc,
             "active_household_id": self.active_household_id,
-            "households": [hh.to_dict() for hh in self.households]
+            "households": [hh.to_dict() for hh in self.households],
+            "qc_dismissed_keys": list(self.qc_dismissed_keys),
         }
