@@ -250,6 +250,29 @@ class TestProjectQcChecker(unittest.TestCase):
         bridge.undo()
         self.assertEqual(len(bridge.active_hh.blocks), 3)
 
+    def test_tran_ton_van_go_khung_thep_never_matches_door(self):
+        from core.auto_matcher import AutoPricingMatcher
+        from data.catalog_repo import CatalogRepository
+
+        repo = CatalogRepository(str(APP_DIR / "data" / "don_gia_2026.json"))
+        matcher = AutoPricingMatcher(repo, default_he_so_nha=1.15)
+        res = matcher.match_item({
+            "ten_tai_san": "Trần Tôn vân gỗ khung thép",
+            "quy_cach_kich_thuoc": "(5,9 x 8,9) - (3,1 x 2,7)",
+            "dvt": "m2",
+            "khoi_luong": 44.14,
+            "ma_qd": "PL4.14",
+        })
+        self.assertEqual(res.block.code, "PL4.4.14")
+        self.assertEqual(res.block.price, 175_000.0)
+
+        res_pu = matcher.match_item({
+            "ten_tai_san": "Trần tôn vân gỗ 3 lớp PU khung thép",
+            "dvt": "m2",
+            "khoi_luong": 20.0,
+        })
+        self.assertEqual(res_pu.block.code, "PL4.4.15")
+
 
 if __name__ == "__main__":
     unittest.main()

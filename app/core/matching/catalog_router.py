@@ -348,6 +348,19 @@ def find_best_catalog_item(
         if hit:
             return hit, 0.93, f"Khớp Trần nhôm (aluminium) ({hit['code']})"
 
+    if "tran" in title_clean and "ton" in combined_clean and "cua" not in title_clean:
+        if "van go" in combined_clean:
+            code_tt = (
+                "PL4.4.15"
+                if any(k in combined_clean for k in ("3 lop", "ba lop", "ton pu", " pu", "xop", "cach nhiet"))
+                else "PL4.4.14"
+            )
+        else:
+            code_tt = "PL4.4.16"
+        hit = repo.get_item_by_code(code_tt)
+        if hit:
+            return hit, 0.94, f"Khớp Trần tôn ({hit['code']})"
+
     if "bao che" in title_clean and "fibro" in combined_clean:
         hit = repo.get_item_by_code("PL4.6.22")
         if hit:
