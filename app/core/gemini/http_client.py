@@ -80,10 +80,11 @@ class GeminiApiClient:
     def _acquire_session(self) -> Tuple[requests.Session, bool]:
         if not self._owns_session:
             return self._session, False
-        sess = requests.Session()
         with self._sessions_lock:
-            self._active_sessions.add(sess)
-        return sess, True
+            if self._session is None:
+                self._session = requests.Session()
+            self._active_sessions.add(self._session)
+            return self._session, False
 
     def _release_session(self, sess: requests.Session, is_ephemeral: bool) -> None:
         if not is_ephemeral:
@@ -100,6 +101,8 @@ class GeminiApiClient:
         with self._sessions_lock:
             sessions = list(self._active_sessions)
             self._active_sessions.clear()
+            if self._owns_session:
+                self._session = None
         for sess in sessions:
             try:
                 sess.close()
@@ -401,7 +404,23 @@ class GeminiApiClient:
         t0 = time.monotonic()
 
         if p.suffix.lower() == ".pdf" and len(raw_bytes) > MAX_INLINE_BYTES:
-            for tier_idx, (dpi, quality) in enumerate(((150, 75), (115, 65)), start=1):
+            # Estimate page count upfront to avoid rendering huge PDFs 2-3 times redundantly
+            pdf_page_count = 0
+            try:
+                import fitz
+                with fitz.open(stream=orig_bytes, filetype="pdf") as _doc:
+                    pdf_page_count = len(_doc)
+            except Exception:
+                pdf_page_count = 0
+
+            if pdf_page_count >= 22:
+                tiers: Tuple[Tuple[int, int], ...] = ()  # Go straight to batch splitting
+            elif len(orig_bytes) > 26 * 1024 * 1024 or pdf_page_count >= 14:
+                tiers = ((115, 65),)
+            else:
+                tiers = ((150, 75), (115, 65))
+
+            for tier_idx, (dpi, quality) in enumerate(tiers, start=1):
                 if len(raw_bytes) <= MAX_INLINE_BYTES:
                     break
                 try:
@@ -565,7 +584,7 @@ class GeminiApiClient:
         if not eligible:
             return adj_map, summary
 
-        chunk_size = 20
+        chunk_size = 35
         chunks = [eligible[i : i + chunk_size] for i in range(0, len(eligible), chunk_size)]
         t0 = time.monotonic()
         lock = threading.Lock()
@@ -625,7 +644,7 @@ class GeminiApiClient:
                         adj_map[orig_idx] = list(entry.get("dieu_chinh") or [])
                 done_chunks[0] += 1
 
-        max_workers = 1 if len(self._api_keys) <= 1 else min(len(self._api_keys), 3, len(chunks))
+        max_workers = min(max(2, len(self._api_keys)), 3, len(chunks))
         pool = ThreadPoolExecutor(max_workers=max_workers)
         futs = [pool.submit(_run_chunk, idx, ch) for idx, ch in enumerate(chunks)]
         failed = False
