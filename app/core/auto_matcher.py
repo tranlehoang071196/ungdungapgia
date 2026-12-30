@@ -237,6 +237,17 @@ class AutoPricingMatcher:
                     eff_price = round(base_price * 0.65)
                     price_expr = f"{int(round(base_price))}*0.65"
                 explanation = f"{explanation} • 65% (nhà gỗ không hoàn chỉnh, điểm d khoản 11 Điều 1 QĐ 99)"
+            elif cat_item["code"] in ("PL4.12.10", "PL4.12.11", "PL4.12.12") and base_price > 0:
+                has_tu_tren = "tu tren" in combined_clean
+                has_tu_duoi = "tu duoi" in combined_clean
+                if has_tu_tren and not has_tu_duoi:
+                    eff_price = round(base_price * 0.6)
+                    price_expr = f"{int(round(base_price))}*0.6"
+                    explanation = f"{explanation} • Tủ trên 60% theo QĐ 99"
+                elif has_tu_duoi and not has_tu_tren:
+                    eff_price = round(base_price * 0.4)
+                    price_expr = f"{int(round(base_price))}*0.4"
+                    explanation = f"{explanation} • Tủ dưới 40% theo QĐ 99"
 
             block = MainItemBlock(
                 stt=stt,

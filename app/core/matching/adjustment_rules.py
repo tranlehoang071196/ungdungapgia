@@ -212,9 +212,12 @@ def apply_catalog_adjustment_rules(
                     _add(dc_lid)
                     break
 
-        # Buried concrete-ring water tank
-        if code == "PL3.12.2" and any(k in combined_clean for k in ("dat chim", "chim duoi dat", "dat ngam")):
-            _add("DC3.12.2.3")
+        # Concrete-ring water tank: volume <= 1 m3 (DC3.12.2.1: K=1.05) and buried (DC3.12.2.3)
+        if code == "PL3.12.2":
+            if vol > 0 and vol <= 1.0 + 1e-6:
+                _add("DC3.12.2.1")
+            if any(k in combined_clean for k in ("dat chim", "chim duoi dat", "dat ngam")):
+                _add("DC3.12.2.3")
 
         # Composite septic tank
         if is_septic and "composite" in combined_clean:
@@ -437,7 +440,13 @@ def apply_catalog_adjustment_rules(
             _add("DC4.1.1.1.3")
 
     if code.startswith("PL4.1.2."):
-        if any(k in combined_clean for k in ("nhom 3", "nhom iii")):
+        # DC4.1.2.1/2/3 only substitute wood groups III/IV/V onto gỗ dổi doors — NEVER on gỗ lim doors
+        if code in ("PL4.1.2.6", "PL4.1.2.7", "PL4.1.2.8", "PL4.1.2.9", "PL4.1.2.19.1") or (
+            "go lim" in combined_clean
+            and not any(k in combined_clean for k in ("nhom 3", "nhom iii", "nhom 4", "nhom iv", "nhom 5", "nhom v"))
+        ):
+            _drop("DC4.1.2.1", "DC4.1.2.2", "DC4.1.2.3")
+        elif any(k in combined_clean for k in ("nhom 3", "nhom iii")):
             _add("DC4.1.2.1")
         elif any(k in combined_clean for k in ("nhom 4", "nhom iv")):
             _add("DC4.1.2.2")
@@ -460,6 +469,8 @@ def apply_catalog_adjustment_rules(
     if code.startswith("PL4.3."):
         if any(k in combined_clean for k in ("hanh lang", "ban cong")):
             _add("PL4.3.13")
+        elif "cau thang" in combined_clean:
+            _drop("PL4.3.13")
 
     # ------------------------------------------------------------------
     # 7. MỘ XÂY, DI CHUYỂN MỘ & LĂNG MỘ (PL5.2 / PL5.3 / PL5.4)

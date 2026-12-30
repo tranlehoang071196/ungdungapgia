@@ -20,6 +20,7 @@ from core.matching.post_processors import (
     expand_stone_dug_well_results,
     filter_mutually_exclusive_roof_adjustments,
     format_tum_display_name,
+    group_htdd_results,
     is_count_unit,
     merge_same_stt_pl02_results,
     normalize_results_bbkd_stts,
@@ -192,6 +193,7 @@ def build_results_from_step1(
 
     matcher.apply_door_diff_adjustments(raw_items_list, results)
     results = merge_same_stt_pl02_results(results)
+    results = group_htdd_results(results)
     results = expand_stone_dug_well_results(results, repo, pricing_mode=pricing_mode)
     results = normalize_results_bbkd_stts(results)
 
@@ -345,18 +347,19 @@ def apply_step2_adjustments(
         blk.pricing_mode = pricing_mode
         ten = str((res.raw_item or {}).get("ten_tai_san") or (res.raw_item or {}).get("name") or "")
         qc = str((res.raw_item or {}).get("quy_cach_kich_thuoc") or (res.raw_item or {}).get("quy_cach") or "")
-        if pricing_mode == 1:
-            merged_adjs = [a for a in new_adjs if blk.is_adjustment_merged(a)]
-            base_disp = (
-                synthesize_combined_item_name(cat_item, cat_item["name"], merged_adjs, raw_item=res.raw_item)
-                if merged_adjs
-                else cat_item["name"]
-            )
-        else:
-            base_disp = cat_item["name"]
-        blk.name = append_display_suffixes(blk.code, base_disp, ten, qc, adjustments=new_adjs)
-        if blk.code.startswith("PL1.") and re.search(r"\btum\b", remove_accents(ten)):
-            blk.name = format_tum_display_name(blk.name)
+        if not str(blk.name or "").strip().lower().startswith("tính chênh lệch"):
+            if pricing_mode == 1:
+                merged_adjs = [a for a in new_adjs if blk.is_adjustment_merged(a)]
+                base_disp = (
+                    synthesize_combined_item_name(cat_item, cat_item["name"], merged_adjs, raw_item=res.raw_item)
+                    if merged_adjs
+                    else cat_item["name"]
+                )
+            else:
+                base_disp = cat_item["name"]
+            blk.name = append_display_suffixes(blk.code, base_disp, ten, qc, adjustments=new_adjs)
+            if blk.code.startswith("PL1.") and re.search(r"\btum\b", remove_accents(ten)):
+                blk.name = format_tum_display_name(blk.name)
 
         res.display_name = blk.name
         res.display_price = blk.net_unit_price

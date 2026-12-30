@@ -251,6 +251,116 @@ def sanitize_ai_code(ma_qd: str, noi_dung: str, kt: str = "") -> str:
             if code == "PL4.11.12":
                 return "PL4.11.11"
 
+    # 1b. Granite wall cladding color guard (PL4.11.19 hồng/vàng/trắng vs PL4.11.20 đen vs PL4.11.21 xám)
+    if code in ("PL4.11.19", "PL4.11.20", "PL4.11.21"):
+        if "mau xam" in nd_clean:
+            return "PL4.11.21"
+        if "mau den" in nd_clean:
+            return "PL4.11.20"
+        if any(k in nd_clean for k in ("mau hong", "mau vang", "mau trang")):
+            return "PL4.11.19"
+
+    # 1b2. Gác xép bằng BTCT -> PL4.9.7 (never PL4.2.1 Cầu thang BTCT thô)
+    if code == "PL4.2.1" and "gac xep" in title_clean and "cau thang" not in title_clean:
+        return "PL4.9.7"
+
+    # 1b3. Ốp gạch ceramic prefixed with 'Nhà ở chính:' must NEVER map to a house (PL1.*/PL2.*)
+    if (
+        code.startswith(("PL1.", "PL2."))
+        and ("op gach" in title_clean or "op tuong" in title_clean)
+        and not any(k in title_clean for k in ("mong", "khung chiu luc", "tuong chiu luc", "san btct", "nha 1 tang", "nha 2 tang"))
+    ):
+        area_m2 = _parse_ceramic_tile_area_m2(nd_clean)
+        if re.search(r">\s*0[.,]16", nd_clean) or (area_m2 is not None and area_m2 > 0.16 + 1e-6):
+            return "PL4.11.15"
+        return "PL4.11.14"
+
+    # 1b4. Trần nhựa must NEVER map to Am thờ (PL5.1.11) or non-ceiling codes
+    if "tran nhua" in title_clean and not code.startswith("PL4.4."):
+        return "PL4.4.12"
+
+    # 1b5. Cửa sổ bằng gỗ must NEVER map to Cầu thang gỗ (PL4.2.2)
+    if code == "PL4.2.2" and "cua so" in title_clean and "cau thang" not in title_clean:
+        return "PL4.1.2.5"
+
+    # 1b6. Cánh cửa mặt tiền (kệ/tủ bếp dưới) -> PL4.12.9 (never cửa tôn khung thép PL3.6.11 / PL4.1.2.18)
+    if "canh cua mat tien" in title_clean and code in ("PL3.6.11", "PL4.1.2.18", "PL4.1.3", ""):
+        return "PL4.12.9"
+
+    # 1b7. Bồn nước capacity guard: ≤1,5m3 -> DC3.1.1.35, <3m3 -> DC3.1.1.36, ≥3m3 -> DC3.1.1.37
+    if code in ("DC3.1.1.35", "DC3.1.1.36", "DC3.1.1.37"):
+        if re.search(r"(?:<=|≤|<)\s*1[.,]5\s*m3|\bloat?i\s*1[.,]5\s*m3\b|\b1[.,]5\s*m3\b|\b1\s*m3\b|\b1000\s*l", nd_clean) and not re.search(r">\s*1[.,]5|1[.,]5\s*[-–]\s*3", nd_clean):
+            return "DC3.1.1.35"
+        if re.search(r"(?<![>≥])<\s*3\s*m3|\b2\s*m3\b|\b2[.,]5\s*m3\b", nd_clean) and not re.search(r"(?:>=|≥|>)\s*3\s*m3", nd_clean):
+            return "DC3.1.1.36"
+        if re.search(r"(?:>=|≥|>)\s*3\s*m3", nd_clean):
+            return "DC3.1.1.37"
+
+    # 1c. Staircase wooden pillars (PL4.2.19..29) -> enforce exact cross-section area tier
+    if code in ("PL4.2.19", "PL4.2.20", "PL4.2.21", "PL4.2.22", "PL4.2.23", "PL4.2.24", "PL4.2.25", "PL4.2.26", "PL4.2.27", "PL4.2.28", "PL4.2.29"):
+        pillar_area = _parse_dim_area_m2(nd_clean)
+        if pillar_area is not None:
+            if code in ("PL4.2.19", "PL4.2.20", "PL4.2.21", "PL4.2.22"):
+                if pillar_area < 0.015 - 1e-6:
+                    return "PL4.2.19"
+                if pillar_area < 0.03 - 1e-6:
+                    return "PL4.2.20"
+                if pillar_area <= 0.06 + 1e-6:
+                    return "PL4.2.21"
+                return "PL4.2.22"
+            if code in ("PL4.2.23", "PL4.2.24", "PL4.2.25", "PL4.2.26"):
+                if pillar_area < 0.015 - 1e-6:
+                    return "PL4.2.23"
+                if pillar_area < 0.03 - 1e-6:
+                    return "PL4.2.24"
+                if pillar_area <= 0.06 + 1e-6:
+                    return "PL4.2.25"
+                return "PL4.2.26"
+            if code in ("PL4.2.27", "PL4.2.28", "PL4.2.29"):
+                if pillar_area < 0.015 - 1e-6:
+                    return "PL4.2.27"
+                if pillar_area < 0.03 - 1e-6:
+                    return "PL4.2.28"
+                return "PL4.2.29"
+
+    # 1d. Plastic door frames must never map to wooden door frames (PL4.1.1.1.*)
+    if (code == "PL4.1.1.1" or code.startswith("PL4.1.1.1.")) and "nhua" in title_clean and not re.search(r"\bgo\b", title_clean):
+        return ""
+
+    # 1e. Fixed tempered glass partition ('Vách kính cường lực') must not map to tempered glass door (PL4.1.7)
+    if code == "PL4.1.7" and "vach" in title_clean and "cua" not in title_clean:
+        if any(k in nd_clean for k in ("xingfa", "xinfa", "nhom he", "viet phap")):
+            return "PL4.1.11.2.1"
+        return "PL4.1.11.1"
+
+    # 1f. Wooden doors of group III/IV/V must use gỗ dổi base (PL4.1.2.3/5), never PL4.1.2.18 (cửa tôn/ván ghép)
+    if (
+        code == "PL4.1.2.18"
+        and any(k in title_clean for k in ("go nhom", "nhom iii", "nhom iv", "nhom v", "nhom 3", "nhom 4", "nhom 5"))
+        and not any(k in nd_clean for k in ("ton", "van ghep"))
+    ):
+        return "PL4.1.2.5" if "cua so" in title_clean else "PL4.1.2.3"
+
+    # 1g. Solid ironwood ('ván gỗ lim') doors/windows vs glass-panel ('pa nô kính gỗ lim')
+    if code in ("PL4.1.2.6", "PL4.1.2.7") and "van go lim" in title_clean and not any(k in title_clean for k in ("pano", "pa no", "kinh")):
+        return "PL4.1.2.9" if "cua so" in title_clean else "PL4.1.2.8"
+
+    # 1h. Xingfa casement window: single-point latch (PL4.1.11.2.4) vs multi-point (PL4.1.11.2.5)
+    if code == "PL4.1.11.2.5" and "don diem" in nd_clean and "da diem" not in nd_clean:
+        return "PL4.1.11.2.4"
+
+    # 1i. Canopies (Mái che): wood group IV frame -> PL3.2.1.6; Fibro XM roof -> never PL3.2.2 (thatch)
+    if code == "PL3.2.1.4" and any(k in nd_clean for k in ("nhom iv", "nhom 4")) and not any(k in nd_clean for k in ("nhom ii", "nhom iii", "nhom 2", "nhom 3")):
+        return "PL3.2.1.6"
+    if code == "PL3.2.2" and "fibro" in nd_clean:
+        return "PL3.2.1.6"
+
+    # 1j. Trees: 'Cây tre' must never map to PL02.I.* (fruit trees); ornamental ground plant without Ø -> PL02.V.4.1
+    if code.startswith("PL02.I.") and re.search(r"\bcay\s+tre\b", title_clean) and "cay me" not in title_clean:
+        return "PL02.II.11"
+    if code == "PL02.V.4.3" and not re.search(r"(?:\bdk\b|duong\s*kinh|[øφ]|\bcm\b)", nd_clean):
+        return "PL02.V.4.1"
+
     # 2. PL1 Houses: khung chịu lực vs tường chịu lực vs nhà xây bao vs công trình liền kề vs nhà gỗ
     has_khung_cl = any(k in nd_clean for k in ("khung chiu luc", "khung dam chiu luc"))
     has_tuong_cl = "tuong chiu luc" in nd_clean and not has_khung_cl
@@ -1100,14 +1210,111 @@ def _is_door_leaf_code_for_diff(code: str) -> bool:
     return True
 
 
+def _resolve_stair_baseline_price(
+    repo: CatalogRepository,
+    house_block: MainItemBlock,
+    item_code: str,
+) -> Optional[Tuple[str, str, float]]:
+    """Resolve the baseline stair component (code, name, unit_price) included in a multi-story house spec."""
+    house_spec = remove_accents(str((house_block.raw_item or {}).get("name") or house_block.name or ""))
+    if "cau thang" not in house_spec:
+        return None
+    # 1. Stair treads (PL4.2.8..18) vs baseline 'cầu thang bậc lát gạch Ceramic' (PL4.2.12)
+    if item_code in ("PL4.2.8", "PL4.2.9", "PL4.2.10", "PL4.2.11", "PL4.2.13", "PL4.2.14", "PL4.2.15", "PL4.2.16", "PL4.2.17", "PL4.2.18"):
+        if "gach ceramic" in house_spec:
+            base = repo.get_item_by_code("PL4.2.12")
+            if base and float(base.get("price") or 0) > 0:
+                return base["code"], base["name"], float(base["price"])
+    # 2. Stair railing (PL4.3.*) vs baseline 'lan can, tay vịn bằng gỗ nhóm III' (PL4.3.6)
+    if item_code.startswith("PL4.3.") and item_code != "PL4.3.6":
+        if any(k in house_spec for k in ("go nhom iii", "go nhom 3")):
+            base = repo.get_item_by_code("PL4.3.6")
+            if base and float(base.get("price") or 0) > 0:
+                return base["code"], base["name"], float(base["price"])
+    # 3. Stair wooden pillar (PL4.2.19..26) vs baseline 'trụ ... bằng gỗ nhóm III' (trụ gỗ dổi * 0.8 per DC4.2.1)
+    if item_code in ("PL4.2.19", "PL4.2.20", "PL4.2.21", "PL4.2.22", "PL4.2.23", "PL4.2.24", "PL4.2.25", "PL4.2.26"):
+        if any(k in house_spec for k in ("go nhom iii", "go nhom 3")):
+            doi_map = {
+                "PL4.2.19": "PL4.2.27", "PL4.2.23": "PL4.2.27",
+                "PL4.2.20": "PL4.2.28", "PL4.2.24": "PL4.2.28",
+                "PL4.2.21": "PL4.2.29", "PL4.2.25": "PL4.2.29",
+                "PL4.2.22": "PL4.2.29", "PL4.2.26": "PL4.2.29",
+            }
+            base = repo.get_item_by_code(doi_map[item_code])
+            if base and float(base.get("price") or 0) > 0:
+                p_nhom3 = float(rounded_vnd(float(base["price"]) * 0.8))
+                return base["code"], f"{base['name']} × 0,8 (gỗ nhóm III)", p_nhom3
+    return None
+
+
+def _clean_diff_item_label(label: str) -> str:
+    """Strip redundant '(tính chênh lệch)' suffixes before building a Phương án 1 differential title."""
+    s = str(label or "").strip()
+    s = re.sub(r"\s*\(\s*(?:tính\s+)?chênh\s+lệch[^)]*\)", "", s, flags=re.IGNORECASE)
+    s = re.sub(r"\s*[-–—:,;]+\s*(?:tính\s+)?chênh\s+lệch\s*$", "", s, flags=re.IGNORECASE)
+    return re.sub(r"\s+", " ", s).strip(" -–—:;,")
+
+
+def _clean_non_diff_notes(notes: str) -> str:
+    """Keep unrelated notes (e.g. 'Ngoài GCN') while dropping redundant chênh lệch notes."""
+    parts = [p.strip() for p in re.split(r"[;\n]+", str(notes or "")) if p.strip()]
+    kept = []
+    for p in parts:
+        p_norm = remove_accents(p)
+        if re.fullmatch(r"\(?\s*(?:tinh\s+)?chenh\s+lech\s*\)?", p_norm):
+            continue
+        if p_norm.startswith("tinh chenh lech"):
+            continue
+        if re.search(r"\b(?:tru cho|cong voi)\b", p_norm) and re.search(r"\bPL\d", p, re.IGNORECASE):
+            continue
+        kept.append(p)
+    return "; ".join(kept)
+
+
+def _apply_differential_fields(
+    block: MainItemBlock,
+    res: Any,
+    actual_price: float,
+    base_price: float,
+    base_code: str,
+    base_name: str,
+) -> None:
+    """Apply Phương án 1 differential name, full subtraction price_expr, and concise code note."""
+    actual_int = int(rounded_vnd(actual_price))
+    base_int = int(rounded_vnd(base_price))
+    diff_price = float(actual_price) - float(base_price)
+    diff_int = int(rounded_vnd(diff_price))
+    direction = "giảm trừ" if diff_price < 0 else "tăng thêm"
+
+    actual_label = _clean_diff_item_label(block.name) or block.code
+    base_label = _clean_diff_item_label(base_name) or base_code
+    diff_name = f"Tính chênh lệch {direction}: {actual_label} so với {base_label}"
+    code_note = f"{block.code} trừ cho {base_code}" if (block.code and base_code) else (block.code or base_code)
+
+    block.name = diff_name
+    block.price = diff_price
+    block.base_price = diff_price
+    block.price_expr = f"{actual_int}-{base_int}"
+
+    prev_notes = _clean_non_diff_notes(block.notes)
+    block.notes = f"{prev_notes}; {code_note}".strip("; ") if prev_notes else code_note
+
+    res.display_name = diff_name
+    res.display_price = diff_price
+    res.display_line_amount = block.direct_amount
+    res.explanation = (
+        f"{res.explanation} | {diff_name} ({code_note}: {actual_int:,} - {base_int:,} = {diff_int:,})"
+    )
+
+
 def apply_door_diff_adjustments(
     repo: CatalogRepository,
     raw_items: List[Dict[str, Any]],
     results: List[Any],
 ) -> List[Any]:
     """
-    For door/window rows marked '(tính chênh lệch)', find the nearest house (above OR below)
-    and compute diff_price = actual_door_price - house_baseline_door_price.
+    For door/window or stair-component rows marked '(tính chênh lệch)', find the nearest house
+    (above OR below) and compute diff_price = actual_price - house_baseline_price.
     """
     house_entries: List[Tuple[int, MainItemBlock]] = [
         (idx, res.block)
@@ -1119,7 +1326,11 @@ def apply_door_diff_adjustments(
 
     for idx, (raw_item, res) in enumerate(zip(raw_items, results, strict=False)):
         block = res.block
-        if block is None or not _is_door_leaf_code_for_diff(block.code):
+        if block is None:
+            continue
+        is_door = _is_door_leaf_code_for_diff(block.code)
+        is_stair_comp = block.code.startswith(("PL4.2.", "PL4.3."))
+        if not is_door and not is_stair_comp:
             continue
         raw_text = remove_accents(
             " ".join(
@@ -1138,6 +1349,32 @@ def apply_door_diff_adjustments(
         )
         if "chenh lech" not in raw_text:
             continue
+
+        # Handle stair components marked '(tính chênh lệch)'
+        if is_stair_comp and not is_door:
+            stair_houses: List[Tuple[int, MainItemBlock, Tuple[str, str, float]]] = []
+            for h_idx, h_blk in house_entries:
+                sb = _resolve_stair_baseline_price(repo, h_blk, block.code)
+                if sb:
+                    stair_houses.append((h_idx, h_blk, sb))
+            if not stair_houses:
+                continue
+            above_s = [e for e in stair_houses if e[0] < idx]
+            _, _, (b_code, b_name, base_stair_price) = (
+                max(above_s, key=lambda e: e[0])
+                if above_s
+                else min(stair_houses, key=lambda e: abs(e[0] - idx))
+            )
+            _apply_differential_fields(
+                block=block,
+                res=res,
+                actual_price=float(block.price),
+                base_price=float(base_stair_price),
+                base_code=b_code,
+                base_name=b_name,
+            )
+            continue
+
         is_window = ("cua so" in raw_text) or ("cua so" in remove_accents(block.name or ""))
         resolvable_houses: List[Tuple[int, MainItemBlock, str]] = []
         for h_idx, h_blk in house_entries:
@@ -1167,19 +1404,22 @@ def apply_door_diff_adjustments(
                 res.display_name = alt_item["name"]
         base_item = repo.get_item_by_code(base_code) if base_code else None
         if base_item and float(base_item.get("price") or 0) > 0:
-            base_door_price = float(base_item["price"])
-            actual_price = float(block.price)
-            diff_price = actual_price - base_door_price
-            block.price = diff_price
-            block.base_price = diff_price
-            note_diff = (
-                f"Tính chênh lệch so với cửa chuẩn nhà ({base_item['code']} - {base_item['name']}): "
-                f"{int(rounded_vnd(actual_price)):,} - {int(rounded_vnd(base_door_price)):,} = {int(rounded_vnd(diff_price)):,}"
+            # Guard unit mismatch (e.g. PL4.1.2.16 'Bộ' vs baseline 'm2'): never subtract price/m2 from price/Bộ
+            if is_count_unit(block.unit) and not is_count_unit(base_item.get("unit", "")):
+                warn_u = (
+                    f"Không tự trừ chênh lệch do lệch đơn vị tính ({block.unit} vs {base_item.get('unit', 'm2')} "
+                    f"của {base_item['code']}) — cần quy đổi diện tích/bộ để tính chênh lệch"
+                )
+                res.review_reason = f"{res.review_reason}; {warn_u}".strip("; ")
+                continue
+            _apply_differential_fields(
+                block=block,
+                res=res,
+                actual_price=float(block.price),
+                base_price=float(base_item["price"]),
+                base_code=str(base_item["code"]),
+                base_name=str(base_item["name"]),
             )
-            block.notes = f"{block.notes}; {note_diff}".strip("; ")
-            res.display_price = diff_price
-            res.display_line_amount = block.direct_amount
-            res.explanation = f"{res.explanation} | {note_diff}"
     return results
 
 
@@ -1239,6 +1479,134 @@ def merge_same_stt_pl02_results(results: List[Any]) -> List[Any]:
                 continue
         merged.append(res)
     return merged
+
+
+def _strip_htdd_prefix(name: str) -> str:
+    """Strip leading 'Hỗ trợ di dời:' / 'Hỗ trợ di chuyển:' prefix for HTDD child rows."""
+    s = str(name or "").strip()
+    s = re.sub(r"^(?:hỗ\s*trợ\s*di\s*(?:dời|chuyển)|di\s*(?:dời|chuyển))\s*[:\-–—]\s*", "", s, flags=re.IGNORECASE)
+    return s.strip() or str(name or "").strip()
+
+
+def _is_htdd_block(blk: Optional[MainItemBlock]) -> bool:
+    if blk is None:
+        return False
+    code = str(blk.code or "").strip().upper()
+    if code.startswith(("DC3.1.1.", "DC3.1.2.")):
+        return True
+    norm_name = remove_accents(blk.name or "")
+    return ("ho tro di doi" in norm_name) or ("ho tro di chuyen" in norm_name)
+
+
+def _extract_sub_stt_base(stt: Any) -> str:
+    """Return numeric base STT for grouping consecutive same-STT HTDD rows (e.g. '25', '25a', '25.1' -> '25')."""
+    s = str(stt or "").strip()
+    m = re.match(r"^(\d+)(?:[a-zA-Z]+|\.\d+)?$", s)
+    return m.group(1) if m else ""
+
+
+def group_htdd_results(results: List[Any]) -> List[Any]:
+    """
+    Group consecutive Section II sub-labeled items (e.g. 25a, 25b, ..., 25f) belonging to a
+    'Hỗ trợ di dời' block into ONE composite parent MainItemBlock (stt='25', code='HTDD',
+    name='Hỗ trợ di dời') with child AdjustmentItem rows (25.1, 25.2, ...).
+    """
+    if not results:
+        return results
+    out: List[Any] = []
+    i = 0
+    n = len(results)
+    while i < n:
+        res = results[i]
+        blk = getattr(res, "block", None)
+        base_stt = _extract_sub_stt_base(blk.stt) if blk is not None else ""
+        if (
+            blk is not None
+            and base_stt
+            and blk.section.startswith("II")
+            and not blk.is_composite_parent
+            and not blk.adjustments
+        ):
+            j = i + 1
+            while j < n:
+                nxt = getattr(results[j], "block", None)
+                if (
+                    nxt is not None
+                    and nxt.section == blk.section
+                    and _extract_sub_stt_base(nxt.stt) == base_stt
+                    and not nxt.is_composite_parent
+                    and not nxt.adjustments
+                ):
+                    j += 1
+                else:
+                    break
+            run = results[i:j]
+            if len(run) >= 2 and any(_is_htdd_block(getattr(r, "block", None)) for r in run):
+                first_res = run[0]
+                first_blk = first_res.block
+                children: List[AdjustmentItem] = []
+                review_reasons: List[str] = []
+                min_conf = 1.0
+                for r in run:
+                    b = r.block
+                    children.append(
+                        AdjustmentItem(
+                            code=b.code,
+                            name=_strip_htdd_prefix(b.name),
+                            unit=b.unit,
+                            qty=b.qty,
+                            qty_expr=b.qty_expr,
+                            price=b.price,
+                            price_expr=b.price_expr,
+                            he_so=b.he_so,
+                            he_so_expr=b.he_so_expr,
+                            notes=b.notes,
+                            item_type="Hỗ trợ di dời",
+                        )
+                    )
+                    min_conf = min(min_conf, float(getattr(r, "confidence", 1.0) or 1.0))
+                    rr = str(getattr(r, "review_reason", "") or "").strip()
+                    if rr and rr not in review_reasons:
+                        review_reasons.append(rr)
+
+                parent_blk = MainItemBlock(
+                    stt=base_stt,
+                    name="Hỗ trợ di dời",
+                    code="HTDD",
+                    unit="",
+                    qty=0.0,
+                    qty_expr="",
+                    price=0.0,
+                    base_price=0.0,
+                    price_expr="",
+                    he_so=first_blk.he_so,
+                    he_so_expr=first_blk.he_so_expr,
+                    notes="",
+                    section=first_blk.section,
+                    pricing_mode=2,
+                    adjustments=children,
+                    source_page=first_blk.source_page,
+                    source_y=first_blk.source_y,
+                    source_y_top=first_blk.source_y_top,
+                    source_y_bottom=first_blk.source_y_bottom,
+                )
+                first_res.block = parent_blk
+                first_res.display_stt = base_stt
+                first_res.display_name = "Hỗ trợ di dời"
+                first_res.display_code = "HTDD"
+                first_res.display_unit = ""
+                first_res.display_qty = 0.0
+                first_res.display_qty_expr = ""
+                first_res.display_price = 0.0
+                first_res.display_line_amount = parent_blk.amount
+                first_res.confidence = min_conf
+                first_res.review_reason = "; ".join(review_reasons)
+                out.append(first_res)
+                i = j
+                continue
+        out.append(res)
+        i += 1
+    return out
 
 
 _ALT_ROOF_KEYWORDS = (
@@ -1747,8 +2115,55 @@ def sanitize_step2_adjustments(
             any(k in nd_clean for k in ("tap lo 100", "tap lo 110", "tap lo 150", "tap lo 200", "gach tap lo"))
             and "gach dac" not in nd_clean
         )
-        # Parse floor ceramic tile dimension (supports both meters e.g. '0,5x0,5' and cm e.g. '50x50', '60x60')
-        floor_tile_area = _parse_ceramic_tile_area_m2(nd_clean)
+        has_wood_frame_only = (
+            any(k in nd_clean for k in ("khung suon bang go", "khung suon go", "xa go go", "khung go"))
+            and not any(k in nd_clean for k in ("xa go thep", "xa go bang thep", "khung thep", "khung sat"))
+        )
+        has_stone_foundation_tie_beam_only = (
+            any(k in nd_clean for k in ("mong da hoc", "mong xay da hoc"))
+            and "giang mong btct" in nd_clean
+            and "mong btct" not in nd_clean
+            and "mong nha be tong" not in nd_clean
+        )
+        # Parse ALL floor ceramic tile dimensions (e.g. Tầng 1 0,8x0,8 & Tầng 2 0,6x0,6) -> take max tile area
+        all_tile_areas: List[float] = []
+        for m_tm in re.finditer(r"\b(0[.,]\d+)\s*[xX×*]\s*(0[.,]\d+)(?:\s*m)?\b", nd_clean):
+            a_t = float(m_tm.group(1).replace(",", ".")) * float(m_tm.group(2).replace(",", "."))
+            if 0.01 <= a_t <= 4.0:
+                all_tile_areas.append(a_t)
+        for m_tc in re.finditer(r"\b(\d{2,3})\s*[xX×*]\s*(\d{2,3})\s*(cm|mm)?\b", nd_clean):
+            av, bv = float(m_tc.group(1)), float(m_tc.group(2))
+            u = (m_tc.group(3) or "").lower()
+            if u == "mm" or max(av, bv) >= 200:
+                av, bv = av / 1000.0, bv / 1000.0
+            else:
+                av, bv = av / 100.0, bv / 100.0
+            if 0.01 <= av * bv <= 4.0:
+                all_tile_areas.append(av * bv)
+        floor_tile_area = max(all_tile_areas) if all_tile_areas else None
+
+        # Fix DC1.4.4.9 (wooden house main column diameter, standard 18cm, ±10,000đ per 1cm)
+        if blk.code.startswith("PL1.4.4."):
+            m_col_d = re.search(r"duong\s*kinh\s*cot\s*cai[^0-9]{0,10}(\d+(?:[.,]\d+)?)\s*(cm|mm|m)?\b", nd_clean)
+            if m_col_d:
+                d_cm = float(m_col_d.group(1).replace(",", "."))
+                u_c = (m_col_d.group(2) or "cm").lower()
+                if u_c == "m" or d_cm < 1.0:
+                    d_cm *= 100.0
+                elif u_c == "mm":
+                    d_cm /= 10.0
+                delta_cm = round(d_cm - 18.0)
+                for a in adjs:
+                    if str(a.code or "").upper() == "DC1.4.4.9" and delta_cm != 0:
+                        adj_dict = allowed.get("DC1.4.4.9")
+                        if adj_dict:
+                            exp_p, exp_expr = compute_catalog_adjustment_value(
+                                adj_dict, base_price, step_count=abs(delta_cm), is_negative_step=(delta_cm < 0)
+                            )
+                            if abs(float(a.price) - float(exp_p)) > 1e-6:
+                                a.price = exp_p
+                                a.price_expr = exp_expr
+                                changed = True
 
         # Preserve soil-grade & depth K-factor adjustments on dug wells (PL3.13.1 / PL3.13.3) if Step 2 omitted them
         if blk.code in ("PL3.13.1", "PL3.13.3"):
@@ -1766,11 +2181,15 @@ def sanitize_step2_adjustments(
         for a in adjs:
             acode = str(a.code or "").upper()
             ac_name = remove_accents(a.name or "")
-            if has_btct_no_roof and acode == "DC1.4.2.11":
+            if has_btct_no_roof and acode in ("DC1.4.2.11", "DC1.3.10", "DC1.2.10"):
                 continue
             if has_ton_mau_only and acode == "DC3.2.1.4":
                 continue
             if has_ngoi_no_ton and any(k in ac_name for k in ("ton chong nong", "ton xop", "ton cach nhiet")):
+                continue
+            if has_wood_frame_only and acode in ("DC1.4.2.13", "DC1.3.12", "DC1.2.12"):
+                continue
+            if has_stone_foundation_tie_beam_only and acode == "DC1.4.5.9":
                 continue
             if blk.code in ("PL4.2.3", "PL4.2.5") and acode == "DC4.2.3":
                 continue
@@ -1779,7 +2198,7 @@ def sanitize_step2_adjustments(
             if has_nha_xay_bao and blk.code.startswith("PL1.4.4") and acode == "DC1.4.4.1.1":
                 continue
             if floor_tile_area is not None and floor_tile_area <= 0.36 + 1e-6:
-                if acode in ("DC1.4.2.33", "DC1.4.3.24"):
+                if acode in ("DC1.4.2.33", "DC1.4.2.34", "DC1.4.3.24", "DC1.3.31", "DC1.3.32", "DC1.2.31", "DC1.2.32"):
                     continue
                 if acode == "DC1.4.5.26":
                     dc25 = repo.get_adjustment_by_code("DC1.4.5.25")
@@ -1787,6 +2206,16 @@ def sanitize_step2_adjustments(
                         a.code = dc25["code"]
                         a.name = dc25["name"]
                         a.price = float(dc25.get("price") or dc25.get("value") or 175000.0)
+                        a.price_expr = ""
+                        changed = True
+            elif floor_tile_area is not None and floor_tile_area <= 1.0 + 1e-6:
+                downgrade_map = {"DC1.3.32": "DC1.3.31", "DC1.2.32": "DC1.2.31", "DC1.4.2.34": "DC1.4.2.33"}
+                if acode in downgrade_map:
+                    target_dc = repo.get_adjustment_by_code(downgrade_map[acode])
+                    if target_dc:
+                        a.code = target_dc["code"]
+                        a.name = target_dc["name"]
+                        a.price = float(target_dc.get("price") or target_dc.get("value") or 130000.0)
                         a.price_expr = ""
                         changed = True
             cleaned_adjs.append(a)
@@ -1797,18 +2226,19 @@ def sanitize_step2_adjustments(
         if changed:
             blk.adjustments = adjs
             blk.pricing_mode = pricing_mode
-            if pricing_mode == 1:
-                merged_adjs = [a for a in adjs if blk.is_adjustment_merged(a)]
-                base_disp = (
-                    synthesize_combined_item_name(cat_item, cat_item["name"], merged_adjs, raw_item=raw)
-                    if merged_adjs
-                    else cat_item["name"]
-                )
-            else:
-                base_disp = cat_item["name"]
-            blk.name = append_display_suffixes(blk.code, base_disp, ten, qc, adjustments=adjs)
-            if blk.code.startswith("PL1.") and re.search(r"\btum\b", remove_accents(ten)):
-                blk.name = format_tum_display_name(blk.name)
+            if not str(blk.name or "").strip().lower().startswith("tính chênh lệch"):
+                if pricing_mode == 1:
+                    merged_adjs = [a for a in adjs if blk.is_adjustment_merged(a)]
+                    base_disp = (
+                        synthesize_combined_item_name(cat_item, cat_item["name"], merged_adjs, raw_item=raw)
+                        if merged_adjs
+                        else cat_item["name"]
+                    )
+                else:
+                    base_disp = cat_item["name"]
+                blk.name = append_display_suffixes(blk.code, base_disp, ten, qc, adjustments=adjs)
+                if blk.code.startswith("PL1.") and re.search(r"\btum\b", remove_accents(ten)):
+                    blk.name = format_tum_display_name(blk.name)
             res.display_name = blk.name
             res.display_price = blk.net_unit_price
             res.display_line_amount = blk.direct_amount

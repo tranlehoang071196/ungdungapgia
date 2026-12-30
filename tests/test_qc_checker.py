@@ -308,6 +308,182 @@ class TestProjectQcChecker(unittest.TestCase):
         self.assertEqual([a.code for a in results[0].block.adjustments], ["QC02.I.10.1", "QC02.I.10.2", "QC02.I.10.4"])
         self.assertEqual([a.qty for a in results[0].block.adjustments], [38.0, 84.0, 5.0])
 
+    def test_detects_unit_and_expression_contradictions(self):
+        hh = Household(
+            owner_name="Lương Thị Thùy An",
+            owner_address="TDP Trường Yên, P. Vũng Áng",
+            default_house_coefficient=1.15,
+            blocks=[
+                # 1. md with decimal multiplication (like Sheet 19 D47: (7*1.5)+(24*1))
+                MainItemBlock(
+                    name="Hàng rào bằng tre, nứa, gỗ tạp",
+                    code="PL3.1",
+                    unit="md",
+                    qty=34.5,
+                    qty_expr="(7*1.5)+(24*1)",
+                    price=10_000,
+                    section="II.a",
+                    he_so=1.15,
+                ),
+                # 2. Integer-count unit with decimal qty
+                MainItemBlock(
+                    name="Ban thờ xây loại lớn",
+                    code="PL4.1",
+                    unit="Cái",
+                    qty=1.04,
+                    qty_expr="0.8*1.3",
+                    price=2_200_000,
+                    section="II.a",
+                    he_so=1.15,
+                ),
+                # 3. m3 with only 2 factors (missing height/thickness)
+                MainItemBlock(
+                    name="Tủ, sập BTCT",
+                    code="PL4.2",
+                    unit="m3",
+                    qty=4.485,
+                    qty_expr="2.3*1.95",
+                    price=795_000,
+                    section="II.a",
+                    he_so=1.15,
+                ),
+                # 4. m2 with 3 decimal factors (suspect m3 formula)
+                MainItemBlock(
+                    name="Nền BT gạch vỡ",
+                    code="PL4.3",
+                    unit="m2",
+                    qty=2.652,
+                    qty_expr="5.2*3.4*0.15",
+                    price=150_000,
+                    section="II.a",
+                    he_so=1.15,
+                ),
+                # 5. Stored qty disagrees with qty_expr
+                MainItemBlock(
+                    name="Mái che tôn",
+                    code="PL4.4",
+                    unit="m2XD",
+                    qty=20.0,
+                    qty_expr="5*5",
+                    price=480_000,
+                    section="II.a",
+                    he_so=1.15,
+                ),
+                # 6. Deduction adjustment with positive unit price
+                MainItemBlock(
+                    name="Thân hàng rào gạch đặc",
+                    code="PL3.2",
+                    unit="m2",
+                    qty=10.0,
+                    qty_expr="5*2",
+                    price=490_000,
+                    section="II.a",
+                    he_so=1.15,
+                    adjustments=[
+                        AdjustmentItem(
+                            name="Nếu không trát 1 mặt",
+                            code="DC3.2.1",
+                            unit="m2",
+                            qty=10.0,
+                            qty_expr="5*2",
+                            price=60_000,  # forgot minus sign!
+                            he_so=1.15,
+                            item_type="Điều chỉnh",
+                        )
+                    ],
+                ),
+            ],
+        )
+        proj = ProjectData(he_so_nha_mac_dinh=1.15, households=[hh], active_household_id=hh.id)
+        report = run_project_qc(proj)
+        rule_ids = {it["rule_id"] for it in report["issues"]}
+        self.assertIn("UNIT_MD_MULT_DECIMAL", rule_ids)
+        self.assertIn("UNIT_COUNT_DECIMAL_QTY", rule_ids)
+        self.assertIn("UNIT_M3_UNDER_DIM", rule_ids)
+        self.assertIn("UNIT_M2_OVER_DIM", rule_ids)
+        self.assertIn("EXPR_QTY_MISMATCH", rule_ids)
+        self.assertIn("ADJ_SIGN_MISMATCH", rule_ids)
+
+    def test_valid_unit_expressions_produce_zero_false_positives(self):
+        hh = Household(
+            owner_name="Nguyễn Văn Chuẩn",
+            owner_address="Thôn 1, P. Vũng Áng",
+            default_house_coefficient=1.15,
+            blocks=[
+                # md with addition only -> valid
+                MainItemBlock(
+                    name="Hàng rào dây thép gai",
+                    code="PL3.3",
+                    unit="md",
+                    qty=24.0,
+                    qty_expr="9+15",
+                    price=35_000,
+                    section="II.a",
+                    he_so=1.15,
+                ),
+                # m3 with 3 dimensions -> valid
+                MainItemBlock(
+                    name="Móng hàng rào đá hộc",
+                    code="PL3.4",
+                    unit="m3",
+                    qty=1.32,
+                    qty_expr="11*0.4*0.3",
+                    price=1_475_000,
+                    section="II.a",
+                    he_so=1.15,
+                ),
+                # m3 cylinder with pi -> valid
+                MainItemBlock(
+                    name="Giếng đào",
+                    code="PL4.5",
+                    unit="m3",
+                    qty=8.0384,
+                    qty_expr="3.14*0.8^2*4",
+                    price=520_000,
+                    section="II.a",
+                    he_so=1.15,
+                ),
+                # m2 with 2 decimals * integer count -> valid (3 windows)
+                MainItemBlock(
+                    name="Song cửa gỗ dổi",
+                    code="PL4.6",
+                    unit="m2",
+                    qty=2.97,
+                    qty_expr="(0.9*1.1)*3",
+                    price=657_000,
+                    section="II.a",
+                    he_so=1.15,
+                ),
+                # Bidirectional height adjustment with positive price -> valid
+                MainItemBlock(
+                    name="Nhà 1 tầng",
+                    code="PL1.2",
+                    unit="m2XD",
+                    qty=49.5,
+                    qty_expr="11*4.5",
+                    price=6_675_000,
+                    section="II.a",
+                    he_so=1.15,
+                    adjustments=[
+                        AdjustmentItem(
+                            name="Khi chiều cao nhà khác quy định, tăng hoặc giảm 0,1m điều chỉnh 25.000đ",
+                            code="DC1.2.1",
+                            unit="m2XD",
+                            qty=49.5,
+                            qty_expr="11*4.5",
+                            price=50_000,
+                            he_so=1.15,
+                            item_type="Điều chỉnh",
+                        )
+                    ],
+                ),
+            ],
+        )
+        proj = ProjectData(he_so_nha_mac_dinh=1.15, households=[hh], active_household_id=hh.id)
+        report = run_project_qc(proj)
+        self.assertEqual(report["active_error_count"], 0)
+        self.assertEqual(report["active_warning_count"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()

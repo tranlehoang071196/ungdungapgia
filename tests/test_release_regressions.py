@@ -387,6 +387,84 @@ class AutoMatcher2026Tests(unittest.TestCase):
         self.assertIn("3,9m", out4)
         self.assertNotIn("3,6m", out4)
 
+        # 5. Hàng rào PL3.9.1.2: replace gạch đặc 110 in-place (no duplicate brick type) & preserve space before '('
+        fence = self.repo.get_item_by_code("PL3.9.1.2")
+        assert fence is not None
+        out5 = synthesize_combined_item_name(
+            fence,
+            fence["name"],
+            [
+                self.repo.adjs_by_code["DC3.9.1.12"],  # Nếu xây gạch táp lô 110
+                self.repo.adjs_by_code["DC3.9.1.15"],  # Nếu không trát 2 mặt
+            ],
+        )
+        self.assertTrue(out5.startswith("Thân hàng rào xây gạch táp lô 110,"))
+        self.assertNotIn("gạch đặc 110", out5)
+        self.assertNotIn("; xây gạch", out5)
+        self.assertIn("không trát 2 mặt (chưa tính", out5)
+        self.assertNotIn("trát(", out5)
+
+        out6 = synthesize_combined_item_name(
+            fence,
+            fence["name"],
+            [
+                self.repo.adjs_by_code["DC3.9.1.10"],  # Nếu xây gạch 4-6 lỗ 110
+                self.repo.adjs_by_code["DC3.9.1.3"],   # Nếu bổ trụ gạch 350
+                self.repo.adjs_by_code["DC3.9.1.18"],  # Nếu quét sơn 1 mặt
+            ],
+        )
+        self.assertTrue(out6.startswith("Thân hàng rào xây gạch 4-6 lỗ 110,"))
+        self.assertNotIn("gạch đặc 110", out6)
+        self.assertIn("bổ trụ gạch 350", out6)
+        self.assertNotIn("bổ trụ 220", out6)
+        self.assertIn(", quét sơn 1 mặt", out6)
+        self.assertNotIn("chưa tính quét", out6)
+
+        # 6. Concise parameter labels (khoảng hở, chiều cao cột/hộc, ĐK cột, khoảng cách cọc, thể tích)
+        gate = self.repo.get_item_by_code("PL3.6.2.1")
+        assert gate is not None
+        out_gap = synthesize_combined_item_name(
+            gate,
+            gate["name"],
+            [{"name": self.repo.adjs_by_code["DC3.6.1.1"]["name"] + " (Tăng 5cm)", "price": -100_000}],
+        )
+        self.assertIn("khoảng hở 8cm", out_gap)
+        self.assertNotIn("giảm 4%", out_gap)
+        self.assertNotIn("≤ 3cm", out_gap)
+
+        wood_house = self.repo.get_item_by_code("PL1.4.4.1")
+        assert wood_house is not None
+        out_wood = synthesize_combined_item_name(
+            wood_house,
+            wood_house["name"],
+            [
+                {"name": self.repo.adjs_by_code["DC1.4.4.8"]["name"] + " [tăng 0,4m - 4 lần]", "price": 20_000},
+                {"name": self.repo.adjs_by_code["DC1.4.4.9"]["name"] + " [tăng 0,02m - 2 lần]", "price": 10_000},
+            ],
+        )
+        self.assertIn("chiều cao cột cái 4m", out_wood)
+        self.assertIn("đường kính cột cái 20cm", out_wood)
+        self.assertNotIn("khác với mức quy định", out_wood)
+
+        b40 = self.repo.get_item_by_code("PL3.9.5.1")
+        assert b40 is not None
+        out_b40 = synthesize_combined_item_name(b40, b40["name"], [self.repo.adjs_by_code["DC3.9.5.2"]])
+        self.assertIn("khoảng cách cọc từ 5 đến dưới 6m", out_b40)
+        self.assertNotIn("giảm 15%", out_b40)
+        self.assertNotIn("<4m", out_b40)
+
+        septic = self.repo.get_item_by_code("PL3.11.1.1")
+        assert septic is not None
+        out_septic = synthesize_combined_item_name(
+            septic,
+            septic["name"],
+            [self.repo.adjs_by_code["DC3.11.1.11"], self.repo.adjs_by_code["DC3.11.1.3"]],
+        )
+        self.assertIn("xây bằng táp lô dày 110", out_septic)
+        self.assertIn("thể tích >5 m3", out_septic)
+        self.assertNotIn("K =", out_septic)
+        self.assertNotIn("gạch chỉ 220", out_septic)
+
     def test_auto_matcher_seven_audit_fixes(self) -> None:
         matcher = AutoPricingMatcher(self.repo, default_he_so_nha=1.0)
 

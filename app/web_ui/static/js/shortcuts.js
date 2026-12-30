@@ -13,6 +13,11 @@ function _getOpenModalElement() {
 
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
+    const fileMenu = document.getElementById("file-dropdown-menu");
+    if (fileMenu && !fileMenu.classList.contains("hidden")) {
+      closeFileMenu();
+      return;
+    }
     const ctx = document.getElementById("row-context-menu");
     if (ctx && !ctx.classList.contains("hidden")) {
       hideContextMenu();

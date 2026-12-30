@@ -13,7 +13,47 @@ function clearMultiSelection() {
   const tbody = document.getElementById("table-body");
   if (tbody) {
     tbody.querySelectorAll("tr.row-multi-selected").forEach((el) => el.classList.remove("row-multi-selected"));
+    tbody.querySelectorAll("input.row-chk").forEach((chk) => { chk.checked = false; });
   }
+  const chkAll = document.getElementById("chk-select-all");
+  if (chkAll) chkAll.checked = false;
+}
+
+function toggleSingleRowCheckbox(blockId, checked) {
+  if (!blockId) return;
+  if (checked) {
+    MULTI_SELECTED_BLOCKS.add(blockId);
+    MULTI_SELECT_ANCHOR = blockId;
+  } else {
+    MULTI_SELECTED_BLOCKS.delete(blockId);
+  }
+  const tr = document.querySelector(`#table-body tr[data-row-type="MAIN"][data-block-id="${CSS.escape(blockId)}"]`);
+  if (tr) tr.classList.toggle("row-multi-selected", !!checked);
+  renderMultiSelectBar();
+}
+
+function toggleSelectAllMainRows(checked) {
+  MULTI_SELECTED_BLOCKS.clear();
+  if (checked && APP_STATE && Array.isArray(APP_STATE.rows)) {
+    APP_STATE.rows.filter((r) => r.row_type === "MAIN").forEach((r) => MULTI_SELECTED_BLOCKS.add(r.block_id));
+  }
+  const tbody = document.getElementById("table-body");
+  if (tbody) {
+    tbody.querySelectorAll("tr[data-row-type='MAIN']").forEach((tr) => {
+      const sel = MULTI_SELECTED_BLOCKS.has(tr.dataset.blockId);
+      tr.classList.toggle("row-multi-selected", sel);
+      const chk = tr.querySelector("input.row-chk");
+      if (chk) chk.checked = sel;
+    });
+  }
+  renderMultiSelectBar();
+}
+
+function startAssignCodeForBlock(blockId) {
+  if (!blockId) return;
+  setCatalogTarget(blockId);
+  if (typeof focusCatalogSearch === "function") focusCatalogSearch();
+  showToast("Chọn mã đơn giá trong Kho giá bên phải để gán cho dòng này (Esc để hủy)");
 }
 
 function renderMultiSelectBar() {
@@ -23,17 +63,25 @@ function renderMultiSelectBar() {
   if (!bar) return;
 
   // Prune any deleted block IDs
+  let totalMain = 0;
   if (APP_STATE && Array.isArray(APP_STATE.rows)) {
-    const validIds = new Set(APP_STATE.rows.filter((r) => r.row_type === "MAIN").map((r) => r.block_id));
+    const mainRows = APP_STATE.rows.filter((r) => r.row_type === "MAIN");
+    totalMain = mainRows.length;
+    const validIds = new Set(mainRows.map((r) => r.block_id));
     for (const id of Array.from(MULTI_SELECTED_BLOCKS)) {
       if (!validIds.has(id)) MULTI_SELECTED_BLOCKS.delete(id);
     }
   }
 
   const n = MULTI_SELECTED_BLOCKS.size;
-  bar.classList.toggle("hidden", n < 2);
-  if (n < 2) return;
-  if (cntEl) cntEl.textContent = `Đã chọn ${n} mục (Ctrl / Shift + Click)`;
+  const chkAll = document.getElementById("chk-select-all");
+  if (chkAll) {
+    chkAll.checked = totalMain > 0 && n === totalMain;
+    chkAll.indeterminate = n > 0 && n < totalMain;
+  }
+  bar.classList.toggle("hidden", n < 1);
+  if (n < 1) return;
+  if (cntEl) cntEl.textContent = `Đã chọn ${n} mục`;
   if (selEl) {
     const nmSecs = (APP_STATE && APP_STATE.active_household && APP_STATE.active_household.ngoai_moc_sections) || [];
     const opts = [
@@ -97,7 +145,10 @@ function handleTableRowClick(e, row_type, block_id, adj_id, field = "qty") {
     const tbody = document.getElementById("table-body");
     if (tbody) {
       tbody.querySelectorAll("tr[data-row-type='MAIN']").forEach((tr) => {
-        tr.classList.toggle("row-multi-selected", MULTI_SELECTED_BLOCKS.has(tr.dataset.blockId));
+        const sel = MULTI_SELECTED_BLOCKS.has(tr.dataset.blockId);
+        tr.classList.toggle("row-multi-selected", sel);
+        const chk = tr.querySelector("input.row-chk");
+        if (chk) chk.checked = sel;
       });
     }
     renderMultiSelectBar();
@@ -110,6 +161,18 @@ function handleTableRowClick(e, row_type, block_id, adj_id, field = "qty") {
   selectTableRow(row_type, block_id, adj_id, field);
 }
 
+function formatPriceExprDisplay(expr) {
+  const raw = String(expr || "").trim().replace(/^=\s*/, "");
+  if (!raw || !/[+\-*/xX×÷%]/.test(raw)) return "";
+  const formatted = raw
+    .replace(/\b\d{4,}\b/g, (num) => Number(num).toLocaleString("vi-VN"))
+    .replace(/\s*-\s*/g, " - ")
+    .replace(/\s*\+\s*/g, " + ")
+    .replace(/\s*[*xX×]\s*/g, " × ")
+    .replace(/\s*[/÷]\s*/g, " / ");
+  return `= ${formatted}`;
+}
+
 function renderTable(rows) {
   const tbody = document.getElementById("table-body");
   tbody.innerHTML = rows.map((r) => {
@@ -117,6 +180,7 @@ function renderTable(rows) {
       const cls = r.is_ngoai_moc ? "row-section ngoai-moc" : (r.is_major ? "row-section" : "row-section sub-sec");
       return `
         <tr class="${cls}">
+          <td class="c-center"></td>
           <td class="c-center">${esc(r.tt)}</td>
           <td colspan="5">${esc(r.name)}</td>
           <td class="c-right tabular">${esc(r.amount_display)}</td>
@@ -135,6 +199,48 @@ function renderTable(rows) {
       SELECTED_ROW.block_id === r.block_id && (SELECTED_ROW.adj_id || "") === (r.adj_id || "");
     const activeField = isSel ? (SELECTED_ROW.field || "qty") : "";
     const isMulti = isMain && MULTI_SELECTED_BLOCKS.has(r.block_id);
+    const isComp = !!r.is_composite_parent;
+    const noteText = String(r.notes || "").trim();
+    const isDiffRow = /ch[eê]nh\s*l[eệ]ch/i.test(`${r.name || ""} ${noteText}`);
+
+    // Visual status highlights (matching Excel & QC)
+    const isZeroQty = isMain && !isComp && Number(r.qty || 0) <= 0;
+    const isUncatalogued = isMain && !isComp && !r.code && r.sec_code !== "I";
+    const isZeroPrice = isMain && !isComp && Number(r.price || 0) === 0 && r.sec_code !== "I" && !isDiffRow;
+    const warnRowCls = isZeroQty ? "row-warn-qty" : ((isUncatalogued || isZeroPrice) ? "row-warn-unpriced" : "");
+
+    // Adjustment / spec / diff / status labels for readability
+    let labelBadges = "";
+    if (!isMain) {
+      if ((r.item_type || "") === "Quy cách") {
+        labelBadges += `<span class="adj-tag spec">Quy cách</span>`;
+      } else if ((r.item_type || "") === "Hỗ trợ di dời") {
+        labelBadges += `<span class="adj-tag spec">Di dời</span>`;
+      } else if (Number(r.price || 0) > 0) {
+        labelBadges += `<span class="adj-tag inc">ĐC tăng</span>`;
+      } else if (Number(r.price || 0) < 0) {
+        labelBadges += `<span class="adj-tag dec">ĐC giảm</span>`;
+      } else {
+        labelBadges += `<span class="adj-tag neutral">Điều chỉnh</span>`;
+      }
+    } else {
+      if (r.adj_count > 0 && !isComp) {
+        labelBadges += `<span class="adj-count-pill" title="Có ${r.adj_count} dòng điều chỉnh">${r.adj_count} ĐC</span>`;
+      }
+      if (isDiffRow) {
+        labelBadges += `<span class="adj-tag diff">Chênh lệch</span>`;
+      }
+      if (isZeroQty) {
+        labelBadges += `<span class="adj-tag err-pill">Thiếu KL</span>`;
+      }
+      if (isUncatalogued) {
+        labelBadges += `<button type="button" class="adj-tag warn-btn" title="Bấm để chọn mã đơn giá từ Kho giá" onclick="event.stopPropagation();startAssignCodeForBlock('${esc(r.block_id)}')">Chưa có mã</button>`;
+      }
+    }
+
+    const noteHtml = noteText
+      ? `<div class="row-note-sub" title="${esc(noteText)}">${esc(noteText)}</div>`
+      : "";
 
     const codeHtml = r.code ? `<span class="code-pill">${esc(r.code)}</span>` : "";
     const priceCls = r.price < 0 ? "price-neg" : (isMain ? "price-pos" : "");
@@ -144,21 +250,28 @@ function renderTable(rows) {
     const editablePriceVal = (isMain && r.has_merged_adjs)
       ? (r.price_expr || String(r.base_price ?? r.price ?? ""))
       : (r.price_expr || String(r.price ?? ""));
+    const priceFormulaText = formatPriceExprDisplay(r.price_expr);
+    const priceFormulaHtml = priceFormulaText
+      ? `<div class="cell-formula-sub" title="Công thức đơn giá: ${esc(r.price_expr)}">${esc(priceFormulaText)}</div>`
+      : "";
     return `
-      <tr class="${isMain ? "row-main" : "row-adj"} ${isSel ? "selected" : ""} ${isMulti ? "row-multi-selected" : ""}"
+      <tr class="${isMain ? "row-main" : "row-adj"} ${warnRowCls} ${isSel ? "selected" : ""} ${isMulti ? "row-multi-selected" : ""}"
           data-row-type="${esc(r.row_type)}" data-block-id="${esc(r.block_id)}" data-adj-id="${esc(r.adj_id || "")}"
           onclick="handleTableRowClick(event, ${rowKey}, 'name')"
           oncontextmenu="openRowContextMenu(event, ${rowKey})">
+        <td class="c-center" onclick="event.stopPropagation()">
+          ${isMain ? `<input type="checkbox" class="row-chk" ${isMulti ? "checked" : ""} onchange="toggleSingleRowCheckbox('${esc(r.block_id)}', this.checked)">` : ""}
+        </td>
         <td class="c-center tabular" style="color:var(--on-surface-variant)">${esc(r.tt)}</td>
         <td class="cell-editable ${isMain ? "" : "adj-indent"} ${activeField === "name" ? "cell-active" : ""}"
             onclick="event.stopPropagation();handleTableRowClick(event, ${rowKey}, 'name')"
             ondblclick="startEditCell(this, ${rowKey}, 'name', ${esc(JSON.stringify(r.name))})">
-          ${isMain ? "" : "↳ "}${codeHtml}${esc(r.name)}
+          <div>${isMain ? "" : "↳ "}${labelBadges}${codeHtml}${esc(r.name)}</div>${noteHtml}
         </td>
         <td class="c-center cell-editable ${activeField === "unit" ? "cell-active" : ""}"
             onclick="event.stopPropagation();handleTableRowClick(event, ${rowKey}, 'unit')"
             ondblclick="startEditCell(this, ${rowKey}, 'unit', ${esc(JSON.stringify(r.unit))})">${esc(r.unit)}</td>
-        <td class="c-right tabular cell-editable ${activeField === "qty" ? "cell-active" : ""}" style="color:var(--primary)"
+        <td class="c-right tabular cell-editable ${isZeroQty ? "cell-warn-qty" : ""} ${activeField === "qty" ? "cell-active" : ""}" style="color:var(--primary)"
             onclick="event.stopPropagation();handleTableRowClick(event, ${rowKey}, 'qty')"
             ondblclick="startEditCell(this, ${rowKey}, 'qty', ${esc(JSON.stringify(r.qty_expr || r.qty_display))})">
           ${esc(r.qty_display)}
@@ -166,7 +279,7 @@ function renderTable(rows) {
         <td class="c-right tabular cell-editable ${priceCls} ${activeField === "price" ? "cell-active" : ""}"
             onclick="event.stopPropagation();handleTableRowClick(event, ${rowKey}, 'price')"
             ondblclick="startEditCell(this, ${rowKey}, 'price', ${esc(JSON.stringify(editablePriceVal))})">
-          ${esc(r.price_display)}
+          <div>${esc(r.price_display)}</div>${priceFormulaHtml}
         </td>
         <td class="c-right tabular cell-editable ${activeField === "he_so" ? "cell-active" : ""}"
             onclick="event.stopPropagation();handleTableRowClick(event, ${rowKey}, 'he_so')"
@@ -197,8 +310,8 @@ async function selectTableRow(row_type, block_id, adj_id, field = "qty") {
     );
     if (targetTr) {
       targetTr.classList.add("selected");
-      const colMap = { name: 1, unit: 2, qty: 3, price: 4, he_so: 5 };
-      const cell = targetTr.children[colMap[field] ?? 3];
+      const colMap = { name: 2, unit: 3, qty: 4, price: 5, he_so: 6 };
+      const cell = targetTr.children[colMap[field] ?? 4];
       if (cell) cell.classList.add("cell-active");
     }
   }
@@ -311,8 +424,8 @@ function editSelectedCellWithF2() {
   );
   if (!row) return;
   const field = SELECTED_ROW.field || "name";
-  const colMap = { name: 1, unit: 2, qty: 3, price: 4, he_so: 5 };
-  const td = tr.children[colMap[field] ?? 1];
+  const colMap = { name: 2, unit: 3, qty: 4, price: 5, he_so: 6 };
+  const td = tr.children[colMap[field] ?? 2];
   if (!td) return;
   let val = row.name || "";
   if (field === "unit") val = row.unit || "";
@@ -530,9 +643,9 @@ async function navigateTableCell(dRow, dCol, wrapHoriz = false) {
   };
 
   // Add drag handle to columns 0..len-2 (skip delete icon column)
-  for (let i = 0; i < ths.length - 1; i++) {
+  for (let i = 1; i < ths.length - 1; i++) {
     const th = ths[i];
-    th.style.position = "relative";
+    // Keep CSS `position: sticky` on <th> (sticky already establishes a containing block for .col-resizer)
     const handle = document.createElement("span");
     handle.className = "col-resizer";
     handle.title = "Kéo để đổi độ rộng cột (Nhấp đúp để đặt lại mặc định)";
@@ -541,7 +654,7 @@ async function navigateTableCell(dRow, dCol, wrapHoriz = false) {
     handle.addEventListener("dblclick", (e) => {
       e.stopPropagation();
       try { localStorage.removeItem(COL_WIDTHS_STORAGE_KEY); } catch (_) {}
-      const defaults = ["40px", "", "52px", "74px", "94px", "50px", "106px", "34px"];
+      const defaults = ["28px", "40px", "", "52px", "74px", "94px", "50px", "106px", "34px"];
       ths.forEach((h, idx) => { h.style.width = defaults[idx] || ""; });
       showToast("Đã đặt lại độ rộng cột mặc định");
     });
@@ -551,7 +664,7 @@ async function navigateTableCell(dRow, dCol, wrapHoriz = false) {
       e.stopPropagation();
       const startX = e.clientX;
       const startW = th.getBoundingClientRect().width;
-      const minW = i === 1 ? 160 : 38;
+      const minW = i === 2 ? 160 : 38;
       handle.classList.add("dragging");
       document.body.style.cursor = "col-resize";
       document.body.style.userSelect = "none";

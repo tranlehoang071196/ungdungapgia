@@ -19,7 +19,7 @@ function renderRecentFiles(list) {
       <td class="truncate" style="max-width:420px;color:var(--on-surface-variant)" title="${esc(it.path)}">${esc(it.path)}</td>
       <td class="tabular" style="color:var(--on-surface-variant)">${esc(it.mtime || "")}</td>
       <td class="tabular" style="text-align:right;color:var(--on-surface-variant)">${esc(it.size || "")}</td>
-      <td style="text-align:center" onclick="event.stopPropagation()">
+      <td style="text-align:center;white-space:nowrap" onclick="event.stopPropagation()">
         <button class="btn btn-tonal-primary btn-sm" onclick="openProjectPath(${esc(JSON.stringify(it.path))})">Mở</button>
         <button class="btn-danger-ghost" title="Xóa khỏi danh sách" onclick="removeRecent(${esc(JSON.stringify(it.path))})">✕</button>
       </td>
@@ -27,21 +27,66 @@ function renderRecentFiles(list) {
   `).join("");
 }
 
+function _normSearchVi(str) {
+  return String(str || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[đĐ]/g, "d")
+    .toLowerCase()
+    .trim();
+}
+
+function filterHouseholdsList() {
+  if (APP_STATE && Array.isArray(APP_STATE.households)) {
+    renderHouseholds(APP_STATE.households);
+  }
+}
+
+async function returnToWorkspace() {
+  const st = await api().return_to_workspace();
+  applyState(st);
+  await refreshCatalog();
+}
+
 function renderHouseholds(list) {
-  document.getElementById("hh-count-title").textContent = `Các hộ (${list.length})`;
+  const qRaw = (document.getElementById("hh-search")?.value || "").trim();
+  const qNorm = _normSearchVi(qRaw);
+  const filtered = qNorm
+    ? list.filter((h) => _normSearchVi(`${h.index} ${h.owner_name || ""}`).includes(qNorm))
+    : list;
+
+  document.getElementById("hh-count-title").textContent = qNorm
+    ? `Các hộ (${filtered.length}/${list.length})`
+    : `Các hộ (${list.length})`;
   const el = document.getElementById("hh-list");
-  el.innerHTML = list.map((h) => `
+  if (!filtered.length) {
+    el.innerHTML = `<div style="padding:18px 10px;text-align:center;font-size:12px;color:var(--outline)">Không tìm thấy hộ phù hợp.</div>`;
+    return;
+  }
+  const byHh = (APP_STATE && APP_STATE.qc_summary && APP_STATE.qc_summary.by_household) || {};
+  el.innerHTML = filtered.map((h) => {
+    const qc = byHh[h.id] || { errors: 0, warnings: 0 };
+    const qcTag = qc.errors > 0
+      ? `<span class="hh-qc-dot err" title="${qc.errors} lỗi đỏ, ${qc.warnings} cảnh báo">${qc.errors} lỗi</span>`
+      : (qc.warnings > 0
+        ? `<span class="hh-qc-dot warn" title="${qc.warnings} cảnh báo">${qc.warnings} CB</span>`
+        : `<span class="hh-qc-dot ok" title="Không có lỗi">✓</span>`);
+    return `
     <div class="hh-card ${h.is_active ? "active" : ""}" onclick="selectHousehold('${esc(h.id)}')">
       <div class="hh-card-info">
         <div class="hh-card-name truncate">${h.index}. ${esc(h.owner_name)}</div>
-        <div class="hh-card-total tabular">${esc(h.total_display)}</div>
+        <div class="hh-card-sub-row">
+          <span class="hh-card-total tabular">${esc(h.total_display)}</span>
+          ${qcTag}
+        </div>
       </div>
       <div class="hh-card-actions">
         <button class="btn-danger-ghost" title="Nhân bản hộ" onclick="event.stopPropagation();duplicateHousehold('${esc(h.id)}')">⧉</button>
         ${list.length > 1 ? `<button class="btn-danger-ghost" title="Xóa hộ" onclick="event.stopPropagation();deleteHousehold('${esc(h.id)}')">✕</button>` : ""}
       </div>
     </div>
-  `).join("");
+  `;
+  }).join("");
 }
 
 function renderActiveHousehold(hh, proj) {

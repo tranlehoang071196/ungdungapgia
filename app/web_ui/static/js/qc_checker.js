@@ -5,6 +5,49 @@ let QC_FILTER_SEVERITY = "active"; // "active" | "error" | "warning" | "dismisse
 let QC_FILTER_CATEGORY = "all";    // "all" | "admin" | "pricing" | "rules"
 let QC_FILTER_HH = "all";          // "all" | household_id
 let QC_PENDING_EXPORT_FN = null;   // callback when opened from pre-export warning
+const QC_COLLAPSED_GROUPS = new Set();
+
+function toggleQcGroupCollapse(hhId) {
+  if (!hhId) return;
+  if (QC_COLLAPSED_GROUPS.has(hhId)) {
+    QC_COLLAPSED_GROUPS.delete(hhId);
+  } else {
+    QC_COLLAPSED_GROUPS.add(hhId);
+  }
+  const el = document.querySelector(`.qc-group[data-hh-id="${CSS.escape(hhId)}"]`);
+  if (el) el.classList.toggle("collapsed", QC_COLLAPSED_GROUPS.has(hhId));
+  _syncQcToggleAllBtn();
+}
+
+function _syncQcToggleAllBtn() {
+  const btn = document.getElementById("btn-qc-toggle-all");
+  if (!btn) return;
+  const groups = Array.from(document.querySelectorAll("#qc-issue-list .qc-group"));
+  if (!groups.length) {
+    btn.classList.add("hidden");
+    return;
+  }
+  btn.classList.remove("hidden");
+  const allCollapsed = groups.every((g) => g.classList.contains("collapsed"));
+  btn.textContent = allCollapsed ? "Mở rộng tất cả" : "Thu gọn tất cả";
+}
+
+function toggleAllQcGroups() {
+  const groups = Array.from(document.querySelectorAll("#qc-issue-list .qc-group"));
+  if (!groups.length) return;
+  const allCollapsed = groups.every((g) => g.classList.contains("collapsed"));
+  groups.forEach((g) => {
+    const id = g.dataset.hhId;
+    if (allCollapsed) {
+      QC_COLLAPSED_GROUPS.delete(id);
+      g.classList.remove("collapsed");
+    } else {
+      QC_COLLAPSED_GROUPS.add(id);
+      g.classList.add("collapsed");
+    }
+  });
+  _syncQcToggleAllBtn();
+}
 
 function renderQcBadge(summary) {
   const btn = document.getElementById("btn-qc-checker");
@@ -177,10 +220,12 @@ function renderQcModalBody() {
     if (errCnt) pills.push(`<span class="qc-pill err">${errCnt} lỗi</span>`);
     if (warnCnt) pills.push(`<span class="qc-pill warn">${warnCnt} cảnh báo</span>`);
 
+    const isCollapsed = QC_COLLAPSED_GROUPS.has(g.household_id);
     html.push(`
-      <div class="qc-group">
-        <div class="qc-group-header">
+      <div class="qc-group ${isCollapsed ? "collapsed" : ""}" data-hh-id="${esc(g.household_id)}">
+        <div class="qc-group-header" onclick="toggleQcGroupCollapse(${esc(JSON.stringify(g.household_id))})" title="Bấm để thu gọn / mở rộng">
           <div class="qc-group-title">
+            <span class="qc-group-chevron">▾</span>
             <span class="qc-hh-num">#${g.household_index}</span>
             <strong>${esc(g.household_name)}</strong>
           </div>
@@ -215,6 +260,7 @@ function renderQcModalBody() {
     `);
   }
   listEl.innerHTML = html.join("");
+  _syncQcToggleAllBtn();
 }
 
 async function toggleQcDismiss(issueKey, dismissed) {
@@ -262,7 +308,7 @@ async function jumpToQcIssue(householdId, rowType, blockId, adjId, ruleId) {
     return;
   }
 
-  const targetField = (ruleId === "PRICE_ZERO" || ruleId === "EXPR_INVALID_PRICE")
+  const targetField = (ruleId === "PRICE_ZERO" || ruleId === "EXPR_INVALID_PRICE" || ruleId === "ADJ_SIGN_MISMATCH")
     ? "price"
     : ((ruleId === "COEFF_MISMATCH_PROJECT" || ruleId === "EXPR_INVALID_HS") ? "he_so" : "qty");
 

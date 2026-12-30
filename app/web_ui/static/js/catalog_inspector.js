@@ -1,13 +1,19 @@
 /* Right pane tabs, pane toggles, resizer, catalog search & live adjustment inspector */
 
+function _syncLeftToggleBtn(collapsed) {
+  const btn = document.getElementById("btn-toggle-left");
+  if (!btn) return;
+  btn.classList.toggle("btn-tonal-primary", !collapsed);
+  btn.classList.toggle("btn-ghost", collapsed);
+}
+
 function toggleLeftPane(forceState = null) {
   const grid = document.getElementById("workspace-grid");
   if (!grid) return;
   const collapsed = forceState === null ? !grid.classList.contains("left-collapsed") : !!forceState;
   grid.classList.toggle("left-collapsed", collapsed);
   if (forceState === null) LEFT_PANE_USER_COLLAPSED = collapsed;
-  const btn = document.getElementById("btn-toggle-left");
-  if (btn) btn.classList.toggle("btn-tonal-primary", !collapsed);
+  _syncLeftToggleBtn(collapsed);
 }
 
 function switchRightTab(tab) {
@@ -27,13 +33,19 @@ function switchRightTab(tab) {
     const rightOpen = !grid.classList.contains("right-collapsed");
     grid.classList.toggle("right-pdf-wide", isPdf && rightOpen);
     // Automatically collapse left household sidebar during Soi PDF so table + PDF have full width
-    const leftBtn = document.getElementById("btn-toggle-left");
     if (isPdf && rightOpen) {
       grid.classList.add("left-collapsed");
-      if (leftBtn) leftBtn.classList.remove("btn-tonal-primary");
+      _syncLeftToggleBtn(true);
+      // Also collapse metadata card to give maximum vertical space to table + PDF
+      const metaBody = document.getElementById("meta-body");
+      const metaToggleText = document.getElementById("meta-toggle-text");
+      if (metaBody && !metaBody.classList.contains("hidden")) {
+        metaBody.classList.add("hidden");
+        if (metaToggleText) metaToggleText.textContent = "Mở rộng ▼";
+      }
     } else if (!LEFT_PANE_USER_COLLAPSED) {
       grid.classList.remove("left-collapsed");
-      if (leftBtn) leftBtn.classList.add("btn-tonal-primary");
+      _syncLeftToggleBtn(false);
     }
   }
 
@@ -56,8 +68,7 @@ function toggleRightPane() {
   if (ACTIVE_RIGHT_TAB === "pdf") {
     const leftCollapsed = !hidden || LEFT_PANE_USER_COLLAPSED;
     grid.classList.toggle("left-collapsed", leftCollapsed);
-    const leftBtn = document.getElementById("btn-toggle-left");
-    if (leftBtn) leftBtn.classList.toggle("btn-tonal-primary", !leftCollapsed);
+    _syncLeftToggleBtn(leftCollapsed);
   }
 }
 

@@ -22,6 +22,10 @@
           </div>
         </div>
         <nav class="home-nav">
+          <button id="btn-home-return" class="home-nav-btn return-proj-btn hidden" type="button" onclick="returnToWorkspace()" title="Quay lại dự án đang mở">
+            <svg class="ico" viewBox="0 0 24 24"><path d="M19 12H5m7-7-7 7 7 7"/></svg>
+            <span id="btn-home-return-label">Quay lại dự án đang mở</span>
+          </button>
           <button class="home-nav-btn active" type="button">
             <svg class="ico" viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
             Trang chủ
@@ -35,9 +39,9 @@
             Mở hồ sơ (.gpmb)
           </button>
           <div class="home-nav-sep"></div>
-          <button class="home-nav-btn" type="button" onclick="openSettingsModal()">
+          <button class="home-nav-btn" type="button" onclick="openAiSettingsModal()">
             <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-            Cài đặt &amp; API Key
+            Cài đặt AI &amp; Hệ thống
           </button>
           <button class="home-nav-btn" type="button" onclick="openUserGuide()">
             <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
@@ -60,7 +64,7 @@
         </div>
         <div class="home-pills">
           <span class="home-pill">652 mã đơn giá 2026</span>
-          <button id="home-api-pill" class="home-pill clickable warn" type="button" onclick="openSettingsModal()" title="Bấm để cấu hình Gemini API Key trên máy này">
+          <button id="home-api-pill" class="home-pill clickable warn" type="button" onclick="openAiSettingsModal()" title="Bấm để cấu hình Gemini API Key trên máy này">
             Gemini API: Chưa cấu hình
           </button>
         </div>
@@ -103,7 +107,7 @@
                 <th>Đường dẫn tệp</th>
                 <th style="width:145px">Cập nhật</th>
                 <th style="width:90px;text-align:right">Dung lượng</th>
-                <th style="width:90px;text-align:center">Thao tác</th>
+                <th style="width:112px;text-align:center">Thao tác</th>
               </tr>
             </thead>
             <tbody id="recent-list"></tbody>
@@ -122,44 +126,80 @@
           <svg class="ico" viewBox="0 0 24 24"><path d="M19 12H5m7-7-7 7 7 7"/></svg>
           Trang chủ
         </button>
-        <button id="btn-toggle-left" class="btn btn-ghost btn-sm" onclick="toggleLeftPane()" title="Ẩn / hiện danh sách Các hộ để mở rộng bảng tính">
+        <span class="topbar-divider"></span>
+        <button id="btn-toggle-left" class="btn btn-tonal-primary btn-sm" onclick="toggleLeftPane()" title="Ẩn / hiện danh sách Các hộ để mở rộng bảng tính">
           <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg>
           Các hộ
         </button>
         <span class="topbar-divider"></span>
-        <svg class="ico" style="color:var(--primary)" viewBox="0 0 24 24"><path d="M3 21h18M4 18h16M6 18V9m4 9V9m4 9V9m4 9V9M2 9l10-6 10 6"/></svg>
-        <span class="app-title truncate">ÁP GIÁ BỒI THƯỜNG GPMB — HÀ TĨNH</span>
-        <span id="file-badge" class="status-badge">Chưa lưu</span>
+        <div class="topbar-project">
+          <button type="button" class="topbar-project-btn" onclick="openProjectSettingsModal()" title="Bấm để sửa Thông tin dự án, Căn cứ pháp lý &amp; Hội đồng">
+            <svg class="ico topbar-project-ico" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
+            <span id="project-title" class="topbar-project-name truncate">Hồ sơ mới</span>
+          </button>
+          <span id="file-badge" class="status-badge"><span class="status-dot"></span><span class="status-text">Chưa lưu</span></span>
+          <button type="button" class="btn btn-secondary btn-sm topbar-proj-info-btn" onclick="openProjectSettingsModal()" title="Kiểm tra &amp; sửa Tên dự án, Hệ số K, Căn cứ pháp lý, Lãnh đạo &amp; Hội đồng trước khi xuất Excel">
+            <svg class="ico" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+            Thông tin dự án
+          </button>
+        </div>
       </div>
 
       <div class="topbar-right">
         <!-- Segmented Pricing Mode Toggle -->
         <div class="segmented" role="group" aria-label="Chế độ áp giá">
-          <button id="btn-mode-2" onclick="setPricingMode(2)" title="Mặc định: Giữ nguyên mục chính, tính từng dòng điều chỉnh riêng">Chế độ 1: Tách dòng</button>
-          <button id="btn-mode-1" onclick="setPricingMode(1)" title="Gộp điều chỉnh cùng khối lượng vào mục chính">Chế độ 2: Gộp ĐC</button>
+          <button id="btn-mode-2" onclick="setPricingMode(2)" title="Chế độ 1 (Mặc định): Giữ nguyên mục chính, tính từng dòng điều chỉnh riêng">Tách dòng</button>
+          <button id="btn-mode-1" onclick="setPricingMode(1)" title="Chế độ 2: Gộp điều chỉnh cùng khối lượng vào mục chính">Gộp ĐC</button>
         </div>
 
-        <button class="btn btn-secondary btn-sm" onclick="openNewProjectModal()" title="Dự án mới (Ctrl+N)">
-          <svg class="ico" style="color:var(--primary)" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M12 18v-6M9 15h6"/></svg>
-          Mới
-        </button>
-        <button class="btn btn-secondary btn-sm" onclick="openProjectDialog()" title="Mở dự án (Ctrl+O)">
-          <svg class="ico" viewBox="0 0 24 24"><path d="M3 7v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-6l-2-2H5a2 2 0 0 0-2 2z"/></svg>
-          Mở
-        </button>
+        <span class="topbar-divider"></span>
+
+        <!-- File Actions: Dropdown + Primary Save -->
+        <div class="topbar-dropdown" id="file-menu-wrap">
+          <button id="btn-file-menu" class="btn btn-secondary btn-sm" onclick="toggleFileMenu(event)" title="Tạo mới, mở hoặc lưu thành tệp khác" aria-haspopup="true" aria-expanded="false">
+            <svg class="ico" viewBox="0 0 24 24"><path d="M3 7v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-6l-2-2H5a2 2 0 0 0-2 2z"/></svg>
+            Tệp
+            <svg class="ico ico-caret" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <div id="file-dropdown-menu" class="topbar-menu hidden" role="menu">
+            <button class="ctx-item" role="menuitem" onclick="closeFileMenu();openNewProjectModal()">
+              <span class="menu-item-label"><svg class="ico" style="color:var(--primary)" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M12 18v-6M9 15h6"/></svg>Dự án mới</span>
+              <span class="menu-kbd">Ctrl+N</span>
+            </button>
+            <button class="ctx-item" role="menuitem" onclick="closeFileMenu();openProjectDialog()">
+              <span class="menu-item-label"><svg class="ico" viewBox="0 0 24 24"><path d="M3 7v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-6l-2-2H5a2 2 0 0 0-2 2z"/></svg>Mở dự án…</span>
+              <span class="menu-kbd">Ctrl+O</span>
+            </button>
+            <div class="ctx-sep"></div>
+            <button class="ctx-item" role="menuitem" onclick="closeFileMenu();openProjectSettingsModal()">
+              <span class="menu-item-label"><svg class="ico" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/></svg>Thông tin dự án…</span>
+            </button>
+            <button class="ctx-item" role="menuitem" onclick="closeFileMenu();saveProject(true)">
+              <span class="menu-item-label"><svg class="ico" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>Lưu thành…</span>
+              <span class="menu-kbd">Ctrl+Shift+S</span>
+            </button>
+          </div>
+        </div>
         <button class="btn btn-primary btn-sm" onclick="saveProject(false)" title="Lưu hồ sơ (Ctrl+S)">
           <svg class="ico" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>
           Lưu
         </button>
-        <button class="btn btn-secondary btn-sm" onclick="saveProject(true)" title="Lưu thành file mới (Ctrl+Shift+S)">Lưu thành</button>
-        <button class="btn btn-ghost btn-sm" onclick="openSettingsModal()" title="Cài đặt dự án &amp; Gemini API">
+
+        <span class="topbar-divider"></span>
+
+        <!-- System Icon Actions -->
+        <button class="btn btn-ghost btn-icon" onclick="openAiSettingsModal()" title="Cài đặt AI (Gemini API) &amp; Hệ thống" aria-label="Cài đặt AI &amp; Hệ thống">
           <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-          Cài đặt
         </button>
-        <button class="btn btn-ghost btn-sm" onclick="openUserGuide()" title="Hướng dẫn sử dụng (F1)">?</button>
-        <button id="btn-toggle-right" class="btn btn-tonal-primary btn-sm" onclick="toggleRightPane()" title="Ẩn / hiện Kho đơn giá (F4)">
+        <button class="btn btn-ghost btn-icon" onclick="openUserGuide()" title="Hướng dẫn sử dụng (F1)" aria-label="Hướng dẫn sử dụng">
+          <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>
+        </button>
+
+        <span class="topbar-divider"></span>
+
+        <button id="btn-toggle-right" class="btn btn-tonal-primary btn-sm" onclick="toggleRightPane()" title="Ẩn / hiện bảng Đơn giá &amp; Soi PDF (F4)">
           <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M15 3v18"/></svg>
-          Kho giá
+          Đơn giá
         </button>
       </div>
     </header>
@@ -177,6 +217,11 @@
             <svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
             Thêm hộ
           </button>
+        </div>
+
+        <div class="hh-search-wrap">
+          <svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+          <input id="hh-search" class="input hh-search-input" type="search" placeholder="Tìm tên hộ, số TT..." oninput="filterHouseholdsList()">
         </div>
 
         <div id="hh-list" class="hh-list"></div>
@@ -278,13 +323,13 @@
                 Soát lỗi
                 <span id="qc-badge" class="qc-badge hidden">0</span>
               </button>
-              <button class="btn btn-ghost" onclick="openPreviewModal()">
+              <button class="btn btn-ghost" onclick="openPreviewModal()" title="Xem trước bảng áp giá">
                 <svg class="ico" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-                Xem trước
+                <span class="pdf-hide-label">Xem trước</span>
               </button>
-              <button class="btn btn-tonal-success" onclick="exportSingleExcel()">
+              <button class="btn btn-tonal-success" onclick="exportSingleExcel()" title="Xuất Excel hộ hiện tại">
                 <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></svg>
-                Xuất Excel
+                <span class="pdf-hide-label">Xuất </span>Excel
               </button>
             </div>
           </section>
@@ -311,11 +356,11 @@
             </select>
             <button class="btn btn-secondary btn-sm" onclick="moveSelectedRow('up')" title="Chuyển lên (Alt+↑)">
               <svg class="ico" viewBox="0 0 24 24"><path d="M12 19V5m-7 7 7-7 7 7"/></svg>
-              Lên
+              <span class="pdf-hide-label">Lên</span>
             </button>
             <button class="btn btn-secondary btn-sm" onclick="moveSelectedRow('down')" title="Chuyển xuống (Alt+↓)">
               <svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14m7-7-7 7-7-7"/></svg>
-              Xuống
+              <span class="pdf-hide-label">Xuống</span>
             </button>
           </section>
 
@@ -342,9 +387,10 @@
             <table id="main-grid-table" class="grid-table">
               <thead>
                 <tr>
+                  <th class="c-center" style="width:28px" title="Chọn tất cả mục chính"><input id="chk-select-all" type="checkbox" onchange="toggleSelectAllMainRows(this.checked)"></th>
                   <th class="c-center" style="width:40px">TT</th>
                   <th style="min-width:220px">Nội dung tài sản / công trình</th>
-                  <th class="c-center" style="width:52px">ĐVT</th>
+                  <th class="c-center" style="width:66px">ĐVT</th>
                   <th class="c-right" style="width:74px">Khối lượng</th>
                   <th class="c-right" style="width:94px">Đơn giá (đ)</th>
                   <th class="c-right" style="width:50px">Hệ số</th>
@@ -490,12 +536,12 @@
     </div>
   </div>
 
-  <!-- ==================== MODAL: SETTINGS ==================== -->
-  <div id="modal-settings" class="modal-backdrop hidden">
+  <!-- ==================== MODAL: PROJECT SETTINGS ==================== -->
+  <div id="modal-project-settings" class="modal-backdrop hidden">
     <div class="modal">
       <div class="modal-header">
-        <h3>Cài đặt dự án, Căn cứ pháp lý &amp; Gemini AI</h3>
-        <button class="btn-danger-ghost" onclick="closeModal('modal-settings')">✕</button>
+        <h3>Thông tin &amp; Cài đặt dự án</h3>
+        <button class="btn-danger-ghost" onclick="closeModal('modal-project-settings')">✕</button>
       </div>
       <div class="modal-body">
         <div class="form-group">
@@ -547,7 +593,22 @@
           <label>Thành viên Hội đồng bồi thường (mỗi dòng 1 thành viên)</label>
           <textarea id="st-members" class="input" rows="3" placeholder="VD: Ông Nguyễn Văn A — Chủ tịch Hội đồng"></textarea>
         </div>
-        <hr style="border:none;border-top:1px solid var(--outline-variant);margin:4px 0">
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeModal('modal-project-settings')">Đóng</button>
+        <button class="btn btn-primary" onclick="submitProjectSettings()">Lưu thông tin dự án</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: AI & SYSTEM SETTINGS ==================== -->
+  <div id="modal-ai-settings" class="modal-backdrop hidden">
+    <div class="modal" style="max-width:560px">
+      <div class="modal-header">
+        <h3>Cài đặt AI &amp; Hệ thống</h3>
+        <button class="btn-danger-ghost" onclick="closeModal('modal-ai-settings')">✕</button>
+      </div>
+      <div class="modal-body">
         <div class="form-group">
           <label>Danh sách Gemini API Key (Chỉ lưu riêng trên máy tính này — tự xoay vòng khi hết quota)</label>
           <div style="font-size:11.5px;color:var(--on-surface-variant);margin-bottom:4px">
@@ -582,8 +643,8 @@
         </div>
       </div>
       <div class="modal-footer">
-        <button class="btn btn-secondary" onclick="closeModal('modal-settings')">Đóng</button>
-        <button class="btn btn-primary" onclick="submitSettings()">Lưu cài đặt</button>
+        <button class="btn btn-secondary" onclick="closeModal('modal-ai-settings')">Đóng</button>
+        <button class="btn btn-primary" onclick="submitAiSettings()">Lưu cấu hình AI</button>
       </div>
     </div>
   </div>
@@ -872,7 +933,7 @@
         </div>
         <button class="btn-danger-ghost" onclick="QC_PENDING_EXPORT_FN=null;closeModal('modal-qc')">✕</button>
       </div>
-      <div class="modal-body" style="padding:12px 16px;display:flex;flex-direction:column;gap:10px;max-height:70vh">
+      <div class="modal-body" style="padding:12px 16px;display:flex;flex-direction:column;gap:10px;height:72vh;max-height:72vh;min-height:0;overflow:hidden">
         <div id="qc-pre-export-banner" class="qc-pre-export-banner hidden">
           <span id="qc-pre-export-msg">Phát hiện lỗi đỏ cần kiểm tra trước khi xuất Excel.</span>
         </div>
@@ -892,6 +953,7 @@
           <select id="qc-filter-hh" class="input" style="flex:1;min-width:160px;height:30px;font-size:12px" onchange="setQcHouseholdFilter(this.value)">
             <option value="all">Tất cả hộ</option>
           </select>
+          <button id="btn-qc-toggle-all" class="btn btn-ghost btn-sm" type="button" onclick="toggleAllQcGroups()">Thu gọn tất cả</button>
           <button id="btn-qc-restore-all" class="btn btn-ghost btn-sm hidden" type="button" onclick="clearAllQcDismissed()">Khôi phục bỏ qua</button>
           <button class="btn btn-secondary btn-sm" type="button" onclick="refreshQcReport()">↻ Quét lại</button>
         </div>

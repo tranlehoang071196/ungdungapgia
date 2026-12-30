@@ -304,19 +304,23 @@ class VungAngRegressionTests(unittest.TestCase):
                 {"muc": "II", "tt": "18", "noi_dung": "Hỗ trợ di dời vòi nước", "dvt": "cái", "khoi_luong": 3, "ma_qd": "DC3.1.1.30"},
                 {"muc": "II", "tt": "18", "noi_dung": "Hỗ trợ di dời xí xổm", "dvt": "cái", "khoi_luong": 1, "ma_qd": "DC3.1.1.29"},
                 {"muc": "II", "tt": "19", "noi_dung": "Bàn bếp BTCT ốp gạch men", "dvt": "m2", "cong_thuc": "1.8*0.5", "ma_qd": "PL4.12.5"},
+                {"muc": "II", "tt": "19", "noi_dung": "Cánh cửa mặt tiền kệ bếp", "dvt": "md", "cong_thuc": "1.8", "ma_qd": "PL4.12.9"},
                 {"muc": "II", "tt": "20", "noi_dung": "Nhà ở có kết cấu tương đương", "dvt": "m2XD", "cong_thuc": "9*14.6", "ma_qd": "PL2.2.1"},
                 {"muc": "II", "tt": "21", "noi_dung": "Song cửa sổ thép hộp có sơn", "dvt": "m2", "cong_thuc": "1.2*1.2", "ma_qd": "PL4.1.19"},
             ]
         }
         _, results = build_results_from_step1(step1, self.repo, default_he_so_nha=1.15, pricing_mode=2)
         stts = [r.block.stt for r in results]
-        self.assertEqual(stts, ["18a", "18b", "19", "20", "21"])
+        # HTDD items sharing STT 18 group into parent '18' (18.1, 18.2); non-HTDD duplicate STT 19 becomes 19a, 19b
+        self.assertEqual(stts, ["18", "19a", "19b", "20", "21"])
+        self.assertEqual(results[0].block.code, "HTDD")
+        self.assertEqual(len(results[0].block.adjustments), 2)
         self.assertTrue(all(r.block.custom_stt for r in results))
 
         # Round-trip through Household.from_dict + renumber_section_ii
         hh = Household(owner_name="Test", blocks=[r.block for r in results])
         hh2 = Household.from_dict(hh.to_dict())
-        self.assertEqual([b.stt for b in hh2.blocks], ["18a", "18b", "19", "20", "21"])
+        self.assertEqual([b.stt for b in hh2.blocks], ["18", "19a", "19b", "20", "21"])
 
         # Verify WebViewBridge._build_rows and _prepare_household_export_dict preserve STTs
         api = WebViewBridge()
@@ -324,11 +328,13 @@ class VungAngRegressionTests(unittest.TestCase):
         api.project.active_household_id = hh2.id
         rows, _ = api._build_table_rows(hh2)
         main_row_stts = [r["tt"] for r in rows if r["row_type"] == "MAIN"]
-        self.assertEqual(main_row_stts, ["18a", "18b", "19", "20", "21"])
+        self.assertEqual(main_row_stts, ["18", "19a", "19b", "20", "21"])
+        htdd_child_stts = [r["tt"] for r in rows if r["row_type"] == "ADJ" and r["block_id"] == hh2.blocks[0].id]
+        self.assertEqual(htdd_child_stts, ["18.1", "18.2"])
 
         exp = api._prepare_household_export_dict(hh2)
         exp_main_stts = [it["stt"] for it in exp["items"] if it["type"] == "Mục chính"]
-        self.assertEqual(exp_main_stts, ["18a", "18b", "19", "20", "21"])
+        self.assertEqual(exp_main_stts, ["18", "19a", "19b", "20", "21"])
 
     def test_permanent_vung_ang_prevention_guards(self):
         from core.matching.post_processors import detect_formula_anomalies

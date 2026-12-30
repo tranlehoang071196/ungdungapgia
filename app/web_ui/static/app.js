@@ -14,16 +14,64 @@ window.updateScanStatus = function(msg) {
   if (el && msg) el.textContent = String(msg);
 };
 
+function renderTopbarFileStatus(fileName, isDirty, projectName) {
+  const titleEl = document.getElementById("project-title");
+  const badge = document.getElementById("file-badge");
+  const cleanFileName = fileName ? fileName.replace(/\.gpmb$/i, "") : "";
+  const displayTitle = cleanFileName || (projectName && projectName.trim()) || "Hồ sơ mới";
+  if (titleEl) {
+    titleEl.textContent = displayTitle;
+    titleEl.title = fileName || displayTitle;
+  }
+  if (badge) {
+    const isSaved = !!fileName && !isDirty;
+    const textEl = badge.querySelector(".status-text");
+    if (textEl) {
+      textEl.textContent = isSaved ? "Đã lưu" : "Chưa lưu";
+    } else {
+      badge.textContent = isSaved ? "Đã lưu" : "Chưa lưu";
+    }
+    badge.classList.toggle("saved", isSaved);
+    badge.title = isSaved
+      ? `Tệp: ${fileName} (đã lưu)`
+      : (fileName ? `Tệp: ${fileName} (có thay đổi chưa lưu)` : "Hồ sơ chưa được lưu thành tệp");
+  }
+}
+
+function toggleFileMenu(e) {
+  if (e) e.stopPropagation();
+  const menu = document.getElementById("file-dropdown-menu");
+  const btn = document.getElementById("btn-file-menu");
+  if (!menu) return;
+  const open = menu.classList.toggle("hidden") === false;
+  if (btn) btn.setAttribute("aria-expanded", String(open));
+}
+
+function closeFileMenu() {
+  const menu = document.getElementById("file-dropdown-menu");
+  const btn = document.getElementById("btn-file-menu");
+  if (menu) menu.classList.add("hidden");
+  if (btn) btn.setAttribute("aria-expanded", "false");
+}
+
+document.addEventListener("mousedown", (e) => {
+  const wrap = document.getElementById("file-menu-wrap");
+  const menu = document.getElementById("file-dropdown-menu");
+  if (menu && !menu.classList.contains("hidden") && wrap && !wrap.contains(e.target)) {
+    closeFileMenu();
+  }
+}, true);
+
 window.onAutosaveCompleted = function(payload) {
   if (!payload || !APP_STATE) return;
   APP_STATE.is_dirty = false;
   if (payload.file_name) APP_STATE.file_name = payload.file_name;
   if (payload.last_saved_time) APP_STATE.last_saved_time = payload.last_saved_time;
-  const badge = document.getElementById("file-badge");
-  if (badge && APP_STATE.file_name) {
-    badge.textContent = APP_STATE.file_name;
-    badge.classList.add("saved");
-  }
+  renderTopbarFileStatus(
+    APP_STATE.file_name,
+    false,
+    APP_STATE.project && APP_STATE.project.ten_du_an
+  );
   const saveEl = document.getElementById("footer-save-status");
   const saveWrap = document.getElementById("footer-save-wrap");
   if (saveEl && payload.last_saved_time) {
@@ -78,6 +126,14 @@ function applyState(st) {
 
   if (isStart) {
     renderRecentFiles(st.recent_files || []);
+    const retBtn = document.getElementById("btn-home-return");
+    if (retBtn) {
+      const hasProj = !!st.has_active_project;
+      retBtn.classList.toggle("hidden", !hasProj);
+      if (hasProj && st.project && st.project.ten_du_an) {
+        retBtn.title = `Quay lại: ${st.project.ten_du_an}`;
+      }
+    }
     const apiPill = document.getElementById("home-api-pill");
     if (apiPill) {
       const keys = (st.gemini_config && st.gemini_config.gemini_api_keys) || [];
@@ -92,15 +148,8 @@ function applyState(st) {
     return;
   }
 
-  // Top bar badge & mode buttons
-  const badge = document.getElementById("file-badge");
-  if (st.file_name) {
-    badge.textContent = st.is_dirty ? `${st.file_name} • Chưa lưu` : st.file_name;
-    badge.classList.toggle("saved", !st.is_dirty);
-  } else {
-    badge.textContent = "Chưa lưu";
-    badge.classList.remove("saved");
-  }
+  // Top bar project title, save status & mode buttons
+  renderTopbarFileStatus(st.file_name, st.is_dirty, st.project && st.project.ten_du_an);
 
   const mode = st.project.pricing_mode || 2;
   document.getElementById("btn-mode-1").classList.toggle("active", mode === 1);

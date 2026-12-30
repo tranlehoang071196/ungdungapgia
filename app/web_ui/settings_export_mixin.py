@@ -62,6 +62,16 @@ class SettingsAndExportMixin:
             })
         return self._build_state()
 
+    def update_ai_settings(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+        """Save machine-local Gemini AI preferences without modifying project dirty state."""
+        updates: Dict[str, Any] = {}
+        for gk in ("gemini_model", "gemini_fallback"):
+            if gk in payload:
+                updates[gk] = payload[gk]
+        if updates:
+            save_user_config(updates)
+        return self._build_state()
+
     def _ask_save_path(self, default_name: str, file_type_label: str, ext: str) -> Optional[str]:
         if self._window is None:
             return None

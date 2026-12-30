@@ -1,9 +1,8 @@
 /* Settings modal, Gemini keys, Ngoài mốc modal, Excel export, print preview & row context menu */
 
-/* ==================== SETTINGS & GEMINI KEYS ==================== */
-function openSettingsModal() {
-  const p = APP_STATE.project;
-  const g = APP_STATE.gemini_config || {};
+/* ==================== PROJECT SETTINGS & AI/SYSTEM SETTINGS ==================== */
+function openProjectSettingsModal() {
+  const p = (APP_STATE && APP_STATE.project) || {};
   document.getElementById("st-name").value = p.ten_du_an || "";
   document.getElementById("st-heso").value = p.he_so_nha_mac_dinh || 1.1;
   document.getElementById("st-mode").value = String(p.pricing_mode || 2);
@@ -15,16 +14,26 @@ function openSettingsModal() {
   document.getElementById("st-gd").value = p.giam_doc || "";
   document.getElementById("st-cancu").value = (p.can_cu_phap_ly || []).join("\n");
   document.getElementById("st-members").value = (p.members || []).join("\n");
+  openModal("modal-project-settings");
+}
+
+function openAiSettingsModal() {
+  const g = (APP_STATE && APP_STATE.gemini_config) || {};
   const gemSel = document.getElementById("st-gem-model");
   gemSel.value = g.gemini_model || "gemini-3.5-flash-lite";
   if (!gemSel.value) gemSel.value = "gemini-3.5-flash-lite";
   renderGeminiKeysList(g.gemini_api_keys || []);
   const verEl = document.getElementById("st-app-version");
-  if (verEl) verEl.textContent = `v${APP_STATE.app_version || "1.0.0"}`;
+  if (verEl) verEl.textContent = `v${(APP_STATE && APP_STATE.app_version) || "1.0.0"}`;
   const autoUpd = document.getElementById("st-auto-update");
-  if (autoUpd) autoUpd.checked = APP_STATE.auto_check_updates !== false;
-  if (APP_STATE.update_status) renderUpdateStatus(APP_STATE.update_status);
-  openModal("modal-settings");
+  if (autoUpd) autoUpd.checked = !APP_STATE || APP_STATE.auto_check_updates !== false;
+  if (APP_STATE && APP_STATE.update_status) renderUpdateStatus(APP_STATE.update_status);
+  openModal("modal-ai-settings");
+}
+
+// Backward-compatible alias
+function openSettingsModal() {
+  openAiSettingsModal();
 }
 
 function renderGeminiKeysList(keys) {
@@ -71,7 +80,7 @@ async function deleteGeminiKey(idx) {
   showToast("Đã xóa API Key khỏi máy này");
 }
 
-async function submitSettings() {
+async function submitProjectSettings() {
   const payload = {
     ten_du_an: document.getElementById("st-name").value,
     he_so_nha_mac_dinh: document.getElementById("st-heso").value,
@@ -84,12 +93,21 @@ async function submitSettings() {
     giam_doc: document.getElementById("st-gd").value,
     can_cu_phap_ly: document.getElementById("st-cancu").value.split("\n").map((s) => s.trim()).filter(Boolean),
     members: document.getElementById("st-members").value.split("\n").map((s) => s.trim()).filter(Boolean),
-    gemini_model: document.getElementById("st-gem-model").value,
   };
   const st = await api().update_project_settings(payload);
-  closeModal("modal-settings");
+  closeModal("modal-project-settings");
   applyState(st);
-  showToast("Đã lưu cài đặt dự án");
+  showToast("Đã lưu thông tin dự án");
+}
+
+async function submitAiSettings() {
+  const payload = {
+    gemini_model: document.getElementById("st-gem-model").value,
+  };
+  const st = await api().update_ai_settings(payload);
+  closeModal("modal-ai-settings");
+  applyState(st);
+  showToast("Đã lưu cấu hình AI trên máy này");
 }
 
 /* ==================== AUTO-UPDATE UI ==================== */
@@ -310,9 +328,16 @@ function openPreviewModal() {
 
 /* ==================== ROW CONTEXT MENU ==================== */
 function hideContextMenu() {
-  document.getElementById("row-context-menu").classList.add("hidden");
+  const menu = document.getElementById("row-context-menu");
+  if (menu) menu.classList.add("hidden");
 }
 document.addEventListener("click", hideContextMenu);
+document.addEventListener("mousedown", (e) => {
+  const menu = document.getElementById("row-context-menu");
+  if (menu && !menu.classList.contains("hidden") && !menu.contains(e.target)) {
+    hideContextMenu();
+  }
+}, true);
 
 function openRowContextMenu(e, row_type, block_id, adj_id) {
   e.preventDefault();

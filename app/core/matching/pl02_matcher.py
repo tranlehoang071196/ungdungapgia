@@ -79,7 +79,7 @@ def match_pl02_size(
     def _num_in_range(val: float, text: str, unit_kw: str) -> bool:
         t = remove_accents(text)
         m_rng = re.search(
-            rf"(tren\s*)?([0-9]+(?:[.,][0-9]+)?)\s*(?:{unit_kw})?\s*(?:<|–|—|-|den)\s*(?:dk[^0-9]*)?(?:<=|≤)?\s*([0-9]+(?:[.,][0-9]+)?)\s*{unit_kw}",
+            rf"(tren\s*)?([0-9]+(?:[.,][0-9]+)?)\s*(?:{unit_kw})?\s*(?:<|–|—|-|den)\s*(?:[^0-9<>≤=]{{0,16}})?(?:<=|≤)?\s*([0-9]+(?:[.,][0-9]+)?)\s*{unit_kw}",
             t,
         )
         if m_rng:
@@ -163,7 +163,11 @@ def match_pl02_size(
             ):
                 chosen = sz
                 break
-            if has_pos_fruit and any(k in sz_clean for k in ["co buong", "co qua", "cho thu hoach"]):
+            if (
+                has_pos_fruit
+                and any(k in sz_clean for k in ["co buong", "co qua", "cho thu hoach"])
+                and not any(neg in sz_clean for neg in ["chua co qua", "chua cho qua", "chua co hoa", "chua co buong"])
+            ):
                 chosen = sz
                 break
 

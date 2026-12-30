@@ -98,7 +98,7 @@ class StateBuilderMixin:
                 if not is_comp:
                     if b.qty <= 0:
                         issues.append({"block_id": b.id, "msg": f"Thiếu khối lượng: {b.name[:45]}"})
-                    if shown_price <= 0 and not is_sec_i(sec_code):
+                    if shown_price == 0 and not b.price_expr and not is_sec_i(sec_code):
                         issues.append({"block_id": b.id, "msg": f"Chưa có đơn giá: {b.name[:45]}"})
 
                 rows.append({
@@ -269,6 +269,11 @@ class StateBuilderMixin:
             "validation_issues": issues,
             "qc_summary": qc_summary,
             "recent_files": get_recent_files() if self.view == "start" else [],
+            "has_active_project": bool(
+                self.current_project_file
+                or self.is_dirty
+                or any(h.blocks for h in self.project.households)
+            ),
             "app_version": APP_VERSION,
             "auto_check_updates": bool(cfg.get("auto_check_updates", True)),
             "update_status": self._updater.get_status(),
@@ -329,7 +334,7 @@ class StateBuilderMixin:
                     block_stt = str(m_sec_idx) if is_sec_iii(s_code) else str(total_main_idx)
                 has_merged_adjs = any(block.is_adjustment_merged(a) for a in block.adjustments)
                 m_price = block.net_unit_price if (block.pricing_mode == 1 and is_sec_ii(s_code) and has_merged_adjs and not block.is_composite_parent) else block.price
-                m_price_expr = block.price_expr if block.pricing_mode == 2 or not (is_sec_ii(s_code) and has_merged_adjs and not block.is_composite_parent) else ""
+                m_price_expr = block.price_expr or ""
                 def_hs = hh.default_house_coefficient if is_sec_ii(s_code) else 1.0
                 b_hs = block.he_so if block.he_so is not None else def_hs
                 b_hs_expr = block.he_so_expr or (format_expression_number(b_hs) if (is_sec_ii(s_code) and b_hs != 1.0) else "")

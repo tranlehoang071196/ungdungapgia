@@ -258,6 +258,11 @@ class ProjectMixin:
         self.view = "start"
         return self._build_state()
 
+    def return_to_workspace(self) -> Dict[str, Any]:
+        """Return from Start screen to the currently loaded project in memory."""
+        self.view = "workspace"
+        return self._build_state()
+
     def set_pricing_mode(self, mode: int) -> Dict[str, Any]:
         new_mode = 2 if int(mode) == 2 else 1
         if self.project.pricing_mode != new_mode:

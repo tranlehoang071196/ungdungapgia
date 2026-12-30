@@ -433,7 +433,7 @@ def populate_household_sheet(ws, household_data, project_info=None):
         sec2_sum_rows = []
         current_parent_is_composite = False
         for it_idx, it in enumerate(sec_items):
-            is_adj = (it.get("type") in ("Điều chỉnh", "Quy cách") or str(it.get("name", "")).startswith(("-", "–", "—", "↳")))
+            is_adj = (it.get("type") in ("Điều chỉnh", "Quy cách", "Hỗ trợ di dời") or str(it.get("name", "")).startswith(("-", "–", "—", "↳")))
             qty = float(it.get("qty", 0))
             price = float(it.get("price", 0))
             stt_from_it = str(it.get("stt", "")).strip() if it.get("stt") is not None else ""
@@ -488,7 +488,7 @@ def populate_household_sheet(ws, household_data, project_info=None):
             if not is_adj:
                 for k in range(it_idx + 1, len(sec_items)):
                     next_it = sec_items[k]
-                    is_next_adj = (next_it.get("type") in ("Điều chỉnh", "Quy cách") or str(next_it.get("name", "")).startswith(("-", "–", "—", "↳")))
+                    is_next_adj = (next_it.get("type") in ("Điều chỉnh", "Quy cách", "Hỗ trợ di dời") or str(next_it.get("name", "")).startswith(("-", "–", "—", "↳")))
                     if not is_next_adj:
                         break
                     child_row = cur_r + (k - it_idx)
@@ -514,7 +514,12 @@ def populate_household_sheet(ws, household_data, project_info=None):
                 or (is_adj and current_parent_is_composite)
             )
 
-            is_unpriced = (price == 0 and not is_composite_parent and not is_he_so_adj)
+            is_unpriced = (
+                price == 0
+                and not str(it.get("price_expr", "")).strip()
+                and not is_composite_parent
+                and not is_he_so_adj
+            )
 
             if is_sec_ii(sec_code):
                 if not is_adj and not is_composite_parent:
@@ -598,19 +603,24 @@ def populate_household_sheet(ws, household_data, project_info=None):
 
                 if merged_adj_rows and is_sec_ii(sec_code) and it.get("pricing_mode", 1) == 1:
                     # Show calculation formula referencing ONLY merged same-quantity child adjustments (e.g. =730000+E22+E23)
-                    base_p = it.get("base_price")
-                    if base_p is None or float(base_p) == 0:
-                        base_p = float(it.get("price", 0)) - sum(
-                            float(sec_items[k].get("price", 0))
-                            for k in range(it_idx + 1, it_idx + 1 + len(child_adj_rows))
-                            if not sec_items[k].get("included_in_total", False)
-                        )
-                    base_p = float(base_p)
-                    if base_p == int(base_p):
-                        bp_str = str(amount_vnd(1, base_p))
+                    raw_base_expr = str(it.get("price_expr", "")).strip()
+                    base_formula = format_excel_formula(raw_base_expr) if raw_base_expr else None
+                    if base_formula:
+                        c5_val = f"{base_formula}" + "".join(f"+E{r}" for r in merged_adj_rows)
                     else:
-                        bp_str = format_expression_number(base_p).replace(",", ".")
-                    c5_val = f"={bp_str}" + "".join(f"+E{r}" for r in merged_adj_rows)
+                        base_p = it.get("base_price")
+                        if base_p is None or float(base_p) == 0:
+                            base_p = float(it.get("price", 0)) - sum(
+                                float(sec_items[k].get("price", 0))
+                                for k in range(it_idx + 1, it_idx + 1 + len(child_adj_rows))
+                                if not sec_items[k].get("included_in_total", False)
+                            )
+                        base_p = float(base_p)
+                        if base_p == int(base_p):
+                            bp_str = str(amount_vnd(1, base_p))
+                        else:
+                            bp_str = format_expression_number(base_p).replace(",", ".")
+                        c5_val = f"={bp_str}" + "".join(f"+E{r}" for r in merged_adj_rows)
                 else:
                     # Price (Support formula =20000*2.5 or 20000x2.5)
                     price_expr = str(it.get("price_expr", "")).strip()
